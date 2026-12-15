@@ -1,0 +1,13 @@
+# weights, data, runs (never committed)
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+runs/
+data/
+models/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

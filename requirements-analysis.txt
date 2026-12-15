@@ -1,0 +1,7 @@
+# CPU-only: statistics, figures and tests (training environments are built by env/*.sh)
+numpy
+scipy
+scikit-learn
+matplotlib
+pytest
+torch  # only for tests/test_packed_layout.py
