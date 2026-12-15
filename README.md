@@ -13,15 +13,15 @@ Author: Taha Sabir
 I fine-tuned seven vision-language model setups on the same training questions. Each was selected on the same validation set and scored once on the same untouched holdout. The models share the Qwen3.5 family except one (LiquidAI d1-2B). They differ in **output format** (generated answer text vs. a decision readout over the options) and in **starting weights** (a plain base model vs. a model that was already pre-trained as a decision model).
 
 1. **Decision pre-training matters zero-shot, but not after fine-tuning.** Before any training, the best decision-pre-trained model scores 0.525 balanced accuracy, against 0.464 for plain Qwen3.5-9B. After the same fine-tune, every Qwen-based arm lands between 0.710 and 0.740. With three seeds per arm, the 4B decision-pre-trained model beats its plain 4B twin by only +0.011 (95% CI −0.006 to +0.030).
-2. **On single-label classification, the format does not change accuracy.** The decision readout ties the generative baseline at both 9B and 4B; no interval excludes zero. **On multi-label findings, it helps:** +0.028 micro-F1 over the generative baseline (95% CI +0.007 to +0.050, three seeds each), even at 4B against a 9B baseline. The gain comes mostly from the dental dataset.
+2. **On single-label classification, the format does not change accuracy.** The decision readout ties the generative baseline at both 9B and 4B; no interval excludes zero. **On multi-label findings, the decision arms score higher:** +0.028 micro-F1 over the generative baseline (95% CI +0.007 to +0.050, three seeds each), mostly from the dental dataset. That baseline is 9B and was trained with a different recipe, so this contrast mixes format, recipe and size; a matched generative arm is needed before calling it a format effect (see [Limitations](#limitations)).
 3. **Calibration is not specific to the format.** Every arm is overconfident out of the box (ECE ≈ 0.12–0.15). The generative model, read out as option probabilities, is no worse. A single temperature fitted on the validation set brings all of them to about 0.07–0.09. Confidence ranks errors equally well across formats: answering the 50% most confident questions lifts accuracy from about 0.79 to 0.93 in every arm.
 
-So the practical advantage of a decision readout is a full probability vector from **one forward pass**, at **smaller model sizes**, with a real gain on **multi-label** questions. A decision-pre-trained starting checkpoint is worth using only if you will not fine-tune.
+So the clear practical advantage of a decision readout is a full probability vector from **one forward pass**, with a 4B model matching the 9B generative one on accuracy. The multi-label gain is promising but not yet isolated from the recipe difference. A decision-pre-trained starting checkpoint is worth using only if you will not fine-tune.
 
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/figures/fig1_zero_shot_vs_finetuned_dark.png">
-  <img alt="Slope chart: zero-shot balanced accuracy of five decision models (0.375 to 0.525) against their fine-tuned holdout accuracy (0.676 to 0.740). The zero-shot ordering does not survive fine-tuning." src="results/figures/fig1_zero_shot_vs_finetuned_light.png" width="640">
+  <img alt="Slope chart: zero-shot balanced accuracy of five models (0.375 to 0.525) against their fine-tuned holdout accuracy (0.676 to 0.740). The zero-shot ordering does not survive fine-tuning." src="results/figures/fig1_zero_shot_vs_finetuned_light.png" width="640">
 </picture>
 </p>
 
@@ -200,7 +200,7 @@ The largest swings are on the small datasets (neojaundice n = 60, bone_marrow n 
 | B4-ML Qwen3.5-4B | 3 | 0.576 | 0.707 | **0.641** | [0.615, 0.666] | 0.893 | 0.037 → 0.021 |
 | F-ML pplx-flash 4B | 3 | 0.567 | 0.713 | 0.640 | [0.615, 0.664] | 0.897 | 0.042 → 0.023 |
 
-A 4B model with a decision readout beats the 9B generative baseline on multi-label findings, and gives a calibrated probability for each finding (AUROC ≈ 0.89–0.90). Tuning the yes/no threshold on validation instead of using 0.5 barely changes F1 (0.642–0.645).
+A 4B model with a decision readout scores above the 9B generative baseline on multi-label findings (that baseline used a different training recipe; see [Limitations](#limitations)), and it gives a calibrated probability for each finding (AUROC ≈ 0.89–0.90). Tuning the yes/no threshold on validation instead of using 0.5 barely changes F1 (0.642–0.645).
 
 ### 5. Calibration
 
@@ -264,7 +264,7 @@ LoRA rank does not matter (r32 = r64), and the full training set is worth about 
 
 - **For a fixed fine-tuning budget, pick the base model, not the decision-pre-trained variant.** The zero-shot advantage of decision pre-training is real but small, and after a few epochs on labelled medical data it is gone, at 9B and at 4B. Whether it still helps when labelled data is scarce is the one regime not tested here.
 - **For single-answer questions, the output format is a deployment choice, not an accuracy choice.** Nine of the ten classification datasets already answer with a single letter, so a generative model's token cross-entropy on that letter is already close to a softmax over the options. The decision readout's practical gain is a full, calibratable probability vector without a decoding loop, and the same accuracy from a 4B model as from the 9B generative model.
-- **For multi-label findings, the decision readout is better.** Asking one yes/no question per finding, with a shared image state, avoids under- and over-listing findings in free text. It also gives a probability per finding that can be thresholded per clinical use.
+- **For multi-label findings, the decision readout looks better, pending a matched control.** Asking one yes/no question per finding, with a shared image state, avoids under- and over-listing findings in free text, and it gives a probability per finding that can be thresholded per clinical use. The +0.028 micro-F1 gain is measured against a generative baseline trained with a different recipe, so it is not yet a clean format effect.
 - **Calibrate after fine-tuning, whatever the format.** Overconfidence comes from the fine-tune, not from the output format, and a single temperature fixed on validation data is enough to bring ECE under 0.09.
 
 ## Limitations
@@ -325,7 +325,7 @@ Arm A′ (`jobs/aprime.sh`, `imj/score_aprime.py`) reloads the generative baseli
 ## Repository layout
 
 ```
-imj/                  the study's code (python -m imj.<module>)
+imj/                  the study's code (python -m imj.<module>; imj is the project's working name)
   options.py            FLARE question -> stem + options + gold, and back to the scorer's answer string
   build_decks*.py       source decks -> decision-trainer rows; every row must round-trip exactly
   multilabel.py         one yes/no row per candidate label; packed.py scores all labels of a case in one sequence

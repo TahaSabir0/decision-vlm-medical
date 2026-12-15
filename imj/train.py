@@ -11,7 +11,7 @@ from imj import patches
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--multimodal" not in argv:
-        raise SystemExit("ImageMedJev rows carry images: pass --multimodal")
+        raise SystemExit("Study rows carry images: pass --multimodal")
     patches.install(blank_images=False)
     from train import sft
 

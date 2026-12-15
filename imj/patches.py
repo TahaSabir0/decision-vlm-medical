@@ -35,7 +35,7 @@ def install(blank_images: bool = False) -> None:
 
     def load_media(media):
         if any(m["type"] != "image" for m in media):
-            raise ValueError("ImageMedJev rows carry images only")
+            raise ValueError("Study rows carry images only")
         images = []
         for m in media:
             with Image.open(mm.MM_ROOT / m["path"]) as im:

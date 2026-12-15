@@ -71,7 +71,7 @@ def images_for(row, blank: bool):
     out = []
     for m in row["media"]:
         if m["type"] != "image":
-            raise ValueError("ImageMedJev rows carry images only")
+            raise ValueError("Study rows carry images only")
         with Image.open(m["path"]) as im:
             im = im.convert("RGB")
             w, h = capped_size(*im.size)
