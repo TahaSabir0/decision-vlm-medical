@@ -6,6 +6,8 @@ A controlled study across ten medical image classification datasets and two mult
 
 **Taha Sabir** · independent study, run at the BioMedIA Lab, MBZUAI
 
+> **Status: ongoing.** Experiments are still running, starting with a matched generative control and a latency benchmark ([next steps](#next-steps)). I am open to collaboration. If you work on medical VLMs, calibration or decision models, reach out at [sabita01@gettysburg.edu](mailto:sabita01@gettysburg.edu).
+
 ---
 
 ## Summary
@@ -36,6 +38,7 @@ In practice, a 4B decision readout gives the accuracy of a 9B generative model, 
 - [Results](#results)
 - [What this means](#what-this-means)
 - [Limitations](#limitations)
+- [Next steps](#next-steps)
 - [Reproducing the study](#reproducing-the-study)
 - [Repository layout](#repository-layout)
 - [Acknowledgments](#acknowledgments)
@@ -279,6 +282,16 @@ LoRA rank does not matter (r32 = r64), and the full training set is worth about 
 - **Selection set coverage.** `validation-public` covers 6 of the 10 classification datasets and only one multi-label dataset. Temperature and hyperparameters were chosen on that subset.
 - **Latency is not benchmarked.** The single forward pass follows from the design; a matched wall-clock comparison is the next measurement.
 - **Label-scarce regime not tested.** Whether decision pre-training helps with 1–10% of the training labels is open.
+
+## Next steps
+
+This is an active study. In progress:
+
+- **A matched generative control.** A generative Qwen3.5-4B trained with exactly the Dec-4B recipe, to isolate the format effect, especially on multi-label findings.
+- **A latency benchmark.** Wall-clock time per question for decision readouts and generative decoding on the same GPU.
+- **The label-scarce regime.** Whether decision pre-training keeps its zero-shot advantage with 1–10% of the training labels.
+
+Collaborations, suggestions and pull requests are welcome. Open an issue or email [sabita01@gettysburg.edu](mailto:sabita01@gettysburg.edu).
 
 ## Reproducing the study
 
