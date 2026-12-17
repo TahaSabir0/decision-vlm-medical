@@ -7,13 +7,13 @@ RUN=$1 GPU=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
 source "$HERE/../env/activate_valen.sh"
 export CUDA_VISIBLE_DEVICES="$GPU"
-OUT=$IMJ/runs/$RUN
-case $RUN in imj_E_*) ;; *) echo "not an arm-E run: $RUN"; exit 2 ;; esac
+OUT=$WORKDIR/runs/$RUN
+case $RUN in dvlm_E_*) ;; *) echo "not an arm-E run: $RUN"; exit 2 ;; esac
 case $RUN in *_smoke*) echo "smoke runs never touch the holdout"; exit 2 ;; esac
 [ -e "$OUT/adapter/readout.json" ] || { echo "no adapter in $OUT"; exit 2; }
 [ ! -e "$OUT/final/holdout.preds.jsonl" ] || { echo "holdout already scored for $RUN; refusing (touch once)"; exit 2; }
 md5sum "$DATA"/holdout_cls.jsonl >> "$OUT/deck_md5.txt"
-python -m imj.score_valen --model "$VALEN" --adapter "$OUT/adapter" \
+python -m decision_vlm.score_valen --model "$VALEN" --adapter "$OUT/adapter" \
   --deck valpub="$DATA/valpub_cls.jsonl" --deck holdout="$DATA/holdout_cls.jsonl" --out_dir "$OUT/final"
-python -m imj.metrics --preds_dir "$OUT/final" --priors "$DATA/priors.json" --out "$OUT/metrics_final.json"
+python -m decision_vlm.metrics --preds_dir "$OUT/final" --priors "$DATA/priors.json" --out "$OUT/metrics_final.json"
 echo "FINAL_EVAL_DONE $RUN $(date -Is)"

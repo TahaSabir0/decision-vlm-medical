@@ -368,7 +368,7 @@
  },
  "selective_cls": {
   "per_run": {
-   "imj_Aprime_s1337": {
+   "dvlm_Aprime_s1337": {
     "T": 1.7825,
     "by_dataset": {
      "BUS-UCLM": {
@@ -460,7 +460,7 @@
      "acc@50": 0.9347
     }
    },
-   "imj_Aprime_s2026": {
+   "dvlm_Aprime_s2026": {
     "T": 1.7825,
     "by_dataset": {
      "BUS-UCLM": {
@@ -552,7 +552,7 @@
      "acc@50": 0.9298
     }
    },
-   "imj_Aprime_s42": {
+   "dvlm_Aprime_s42": {
     "T": 1.74193,
     "by_dataset": {
      "BUS-UCLM": {
@@ -644,7 +644,7 @@
      "acc@50": 0.9281
     }
    },
-   "imj_B_lr1e-4_s1337_ep3": {
+   "dvlm_B_lr1e-4_s1337_ep3": {
     "T": 1.7825,
     "by_dataset": {
      "BUS-UCLM": {
@@ -736,7 +736,7 @@
      "acc@50": 0.931
     }
    },
-   "imj_C_lr1e-4_s1337_ep3": {
+   "dvlm_C_lr1e-4_s1337_ep3": {
     "T": 2.04659,
     "by_dataset": {
      "BUS-UCLM": {
@@ -828,7 +828,7 @@
      "acc@50": 0.9336
     }
    },
-   "imj_E_lr1e-4_s1337_ep3": {
+   "dvlm_E_lr1e-4_s1337_ep3": {
     "T": 2.0,
     "by_dataset": {
      "BUS-UCLM": {
@@ -920,7 +920,7 @@
      "acc@50": 0.9305
     }
    },
-   "imj_D_lr1e-4_s1337_ep3": {
+   "dvlm_D_lr1e-4_s1337_ep3": {
     "T": 1.66353,
     "by_dataset": {
      "BUS-UCLM": {
@@ -1012,7 +1012,7 @@
      "acc@50": 0.8897
     }
    },
-   "imj_B4_lr1e-4_s1337_ep3": {
+   "dvlm_B4_lr1e-4_s1337_ep3": {
     "T": 1.62566,
     "by_dataset": {
      "BUS-UCLM": {
@@ -1104,7 +1104,7 @@
      "acc@50": 0.9334
     }
    },
-   "imj_B4_lr1e-4_s2026_ep3": {
+   "dvlm_B4_lr1e-4_s2026_ep3": {
     "T": 1.62566,
     "by_dataset": {
      "BUS-UCLM": {
@@ -1196,7 +1196,7 @@
      "acc@50": 0.932
     }
    },
-   "imj_B4_lr1e-4_s42_ep3": {
+   "dvlm_B4_lr1e-4_s42_ep3": {
     "T": 1.62566,
     "by_dataset": {
      "BUS-UCLM": {
@@ -1288,7 +1288,7 @@
      "acc@50": 0.9271
     }
    },
-   "imj_F_lr1e-4_s1337_ep3": {
+   "dvlm_F_lr1e-4_s1337_ep3": {
     "T": 1.62566,
     "by_dataset": {
      "BUS-UCLM": {
@@ -1380,7 +1380,7 @@
      "acc@50": 0.937
     }
    },
-   "imj_F_lr1e-4_s2026_ep3": {
+   "dvlm_F_lr1e-4_s2026_ep3": {
     "T": 1.58866,
     "by_dataset": {
      "BUS-UCLM": {
@@ -1472,7 +1472,7 @@
      "acc@50": 0.9246
     }
    },
-   "imj_F_lr1e-4_s42_ep3": {
+   "dvlm_F_lr1e-4_s42_ep3": {
     "T": 1.66353,
     "by_dataset": {
      "BUS-UCLM": {
@@ -2352,7 +2352,7 @@
   "C-ML": {
    "runs": [
     {
-     "run": "imj_Cml_lr1e-4_s1337_ep3",
+     "run": "dvlm_Cml_lr1e-4_s1337_ep3",
      "by_dataset": {
       "chestdr": 0.912,
       "periapical": 0.8896
@@ -2365,7 +2365,7 @@
   "B4-ML": {
    "runs": [
     {
-     "run": "imj_B4ml_lr1e-4_s1337_ep3",
+     "run": "dvlm_B4ml_lr1e-4_s1337_ep3",
      "by_dataset": {
       "chestdr": 0.9115,
       "periapical": 0.8765
@@ -2373,7 +2373,7 @@
      "macro": 0.894
     },
     {
-     "run": "imj_B4ml_lr1e-4_s2026_ep3",
+     "run": "dvlm_B4ml_lr1e-4_s2026_ep3",
      "by_dataset": {
       "chestdr": 0.9074,
       "periapical": 0.8799
@@ -2381,7 +2381,7 @@
      "macro": 0.8937
     },
     {
-     "run": "imj_B4ml_lr1e-4_s42_ep3",
+     "run": "dvlm_B4ml_lr1e-4_s42_ep3",
      "by_dataset": {
       "chestdr": 0.9076,
       "periapical": 0.8773
@@ -2394,7 +2394,7 @@
   "F-ML": {
    "runs": [
     {
-     "run": "imj_Fml_lr1e-4_s1337_ep3",
+     "run": "dvlm_Fml_lr1e-4_s1337_ep3",
      "by_dataset": {
       "chestdr": 0.909,
       "periapical": 0.8816
@@ -2402,7 +2402,7 @@
      "macro": 0.8953
     },
     {
-     "run": "imj_Fml_lr1e-4_s2026_ep3",
+     "run": "dvlm_Fml_lr1e-4_s2026_ep3",
      "by_dataset": {
       "chestdr": 0.9068,
       "periapical": 0.8859
@@ -2410,7 +2410,7 @@
      "macro": 0.8963
     },
     {
-     "run": "imj_Fml_lr1e-4_s42_ep3",
+     "run": "dvlm_Fml_lr1e-4_s42_ep3",
      "by_dataset": {
       "chestdr": 0.9094,
       "periapical": 0.8896

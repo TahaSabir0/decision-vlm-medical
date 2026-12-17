@@ -9,16 +9,16 @@ GPU=$1 LIMIT=${2:-0}
 HERE=$(cd "$(dirname "$0")" && pwd)
 source "$HERE/../env/activate.sh"
 export CUDA_VISIBLE_DEVICES="$GPU"
-OUT=$IMJ/runs/imj_probe_zs$( [ "$LIMIT" = "0" ] || echo _limit$LIMIT )
+OUT=$WORKDIR/runs/dvlm_probe_zs$( [ "$LIMIT" = "0" ] || echo _limit$LIMIT )
 mkdir -p "$OUT"
 D=devselect="$DATA/devselect_cls.jsonl"
 L=$( [ "$LIMIT" = "0" ] || echo --limit $LIMIT )
-python -m imj.score --model "$ELEPHANT" --attention noncausal --deck "$D" --out_dir "$OUT/elephant_noncausal" $L
-python -m imj.score --model "$ELEPHANT" --attention causal    --deck "$D" --out_dir "$OUT/elephant_causal" $L
-python -m imj.score --model "$QWEN35"   --attention causal    --deck "$D" --out_dir "$OUT/qwen_causal" $L
-python -m imj.score --model "$ELEPHANT" --attention noncausal --deck "$D" --out_dir "$OUT/elephant_noncausal_blank" --blank $L
-python -m imj.score --model "$QWEN35"   --attention causal    --deck "$D" --out_dir "$OUT/qwen_causal_blank" --blank $L
+python -m decision_vlm.score --model "$ELEPHANT" --attention noncausal --deck "$D" --out_dir "$OUT/elephant_noncausal" $L
+python -m decision_vlm.score --model "$ELEPHANT" --attention causal    --deck "$D" --out_dir "$OUT/elephant_causal" $L
+python -m decision_vlm.score --model "$QWEN35"   --attention causal    --deck "$D" --out_dir "$OUT/qwen_causal" $L
+python -m decision_vlm.score --model "$ELEPHANT" --attention noncausal --deck "$D" --out_dir "$OUT/elephant_noncausal_blank" --blank $L
+python -m decision_vlm.score --model "$QWEN35"   --attention causal    --deck "$D" --out_dir "$OUT/qwen_causal_blank" --blank $L
 for c in elephant_noncausal elephant_causal qwen_causal elephant_noncausal_blank qwen_causal_blank; do
-  python -m imj.metrics --preds_dir "$OUT/$c" --priors "$DATA/priors.json" --out "$OUT/$c/metrics.json" --select none
+  python -m decision_vlm.metrics --preds_dir "$OUT/$c" --priors "$DATA/priors.json" --out "$OUT/$c/metrics.json" --select none
 done
 echo "PROBE_DONE $(date -Is)"

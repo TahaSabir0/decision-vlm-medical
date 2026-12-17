@@ -1,5 +1,5 @@
-"""Train multi-label arm C, B4 (plain Qwen3.5-4B, F's control, causal) or F on the packed layout (imj.packed): one sequence per case, its label questions as
-branches. Arm C's recipe otherwise (OneJev train.sft `81ce62f`, as imj.train_pplx re-implements it):
+"""Train multi-label arm C, B4 (plain Qwen3.5-4B, F's control, causal) or F on the packed layout (decision_vlm.packed): one sequence per case, its label questions as
+branches. Arm C's recipe otherwise (OneJev train.sft `81ce62f`, as decision_vlm.train_pplx re-implements it):
 LoRA r/alpha/dropout on every language-model `*proj` Linear (C: OneJev's linear_projection_modules; F: the same rule
 on Perplexity's backbone), adapters fp32 on a bf16 base, no autocast, readout frozen (C: LM head; F: Perplexity's
 linear readout), CE + brier_weight * Brier over (yes, no) per label decision, mean over the decisions of a
@@ -9,7 +9,7 @@ Unit of batching = a case: length-sorted micro-batches (<= batch_tokens padded p
 shuffled with seed + epoch, accumulated to >= accum_cases cases per step. Per (seed, epoch, case) the label questions
 are shuffled; for C each question's yes/no order is shuffled too (OneJev render_example), F's noul order is fixed.
 
-  python -m imj.train_ml --arm C --model $ELEPHANT --train $DATA/train_ml.jsonl --out <run> --lr 1e-4 --epochs 1 ...
+  python -m decision_vlm.train_ml --arm C --model $ELEPHANT --train $DATA/train_ml.jsonl --out <run> --lr 1e-4 --epochs 1 ...
 """
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ import sys
 import time
 from pathlib import Path
 
-from imj.packed import bce_brier, group_cases
-from imj.train_d1 import length_bucket_batches, plan_steps
+from decision_vlm.packed import bce_brier, group_cases
+from decision_vlm.train_d1 import length_bucket_batches, plan_steps
 
 
 def parse(argv):
@@ -45,23 +45,23 @@ def load_backend(arm, model_path, device, train: bool):
     import torch
 
     if arm in ("C", "B4"):
-        from imj import patches
+        from decision_vlm import patches
 
         patches.install(blank_images=False)
         from qev.readout import Readout, ReadoutConfig
         from train import common
 
-        from imj.packed import B4Backend, CBackend
+        from decision_vlm.packed import B4Backend, CBackend
 
         attention = "noncausal" if arm == "C" else "causal"
         bundle = common.load_bundle(model_path, device=device, dtype="bfloat16", train=train, multimodal=True)
         bundle.readout = Readout.attach(bundle.model, ReadoutConfig(attention=attention, readout="slot_lm"),
                                         slot_ids=bundle.slot_ids, device=torch.device(device))
-        mask = ("elephant block_bidirectional, packed exactly (imj.packed)" if arm == "C" else
-                "Qwen causal, label blocks isolated = separate prompts, packed exactly (imj.packed)")
+        mask = ("elephant block_bidirectional, packed exactly (decision_vlm.packed)" if arm == "C" else
+                "Qwen causal, label blocks isolated = separate prompts, packed exactly (decision_vlm.packed)")
         return (CBackend if arm == "C" else B4Backend)(bundle), {"mask": mask, "readout": "slot_lm (LM head, frozen)"}
-    from imj.packed import FBackend
-    from imj.score_pplx import PPLX_REVISION, runtime
+    from decision_vlm.packed import FBackend
+    from decision_vlm.score_pplx import PPLX_REVISION, runtime
 
     if (Path(model_path) / "REVISION").read_text().strip() != PPLX_REVISION:
         raise SystemExit("snapshot revision mismatch")
@@ -140,7 +140,7 @@ def main(argv=None) -> int:
         else:
             base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
-    from imj.score_d1 import load_rows
+    from decision_vlm.score_d1 import load_rows
 
     rows = load_rows(a.train)
     cases = group_cases(rows)

@@ -13,7 +13,7 @@ scorer's convention applied equally to every arm.
 Decision format (starting.md's "one yes/no per label, sharing a prefill"): each (case, label) is one native yes/no
 question (type "noul" in both OneJev and Perplexity's runtime), "Does this finding apply: <label>?". The images and
 the original question (stem + full label list) form the shared state, so a case is encoded once and its K label
-questions are short branches off it (imj.packed: one sequence per case). Trained with the arm's recipe (CE + Brier
+questions are short branches off it (decision_vlm.packed: one sequence per case). Trained with the arm's recipe (CE + Brier
 over the 2 answers = a calibrated P(label applies)).
 Readout: a label is predicted when P(yes) >= tau; if no label passes, the single most probable label is emitted
 (every gold set is non-empty). tau = 0.5 is the fixed headline rule; a valpub-tuned tau is a secondary row.
@@ -89,7 +89,7 @@ def decide(p_yes: list[float], tau: float) -> list[int]:
 
 def to_binary_rows(rec: dict, media: list[dict], split: str, image_state: str) -> list[dict]:
     """Source deck multi-label row -> one noul row per label (ids '<case>#L<j>'). `image_state` = the image markers
-    (imj.options.state_text); the state is markers + the original question. meta.context = the question alone (the
+    (decision_vlm.options.state_text); the state is markers + the original question. meta.context = the question alone (the
     state Perplexity's runtime gets, whose images are passed separately)."""
     p = parse(rec["question"], rec["answer"])
     context = rec["question"].strip()

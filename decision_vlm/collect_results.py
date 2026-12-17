@@ -1,11 +1,11 @@
 """Collect the compact results this repository ships (results/summary.json). CPU only, no model calls.
 
-  python -m imj.collect_results --root <dir with run folders> --out results/summary.json
+  python -m decision_vlm.collect_results --root <dir with run folders> --out results/summary.json
 
-<root> is the same folder imj.paper_stats reads: one sub-folder per run (metrics_final.json / metrics_ml_final.json /
+<root> is the same folder decision_vlm.paper_stats reads: one sub-folder per run (metrics_final.json / metrics_ml_final.json /
 metrics_valpub.json, holdout predictions under final/ or preds/) plus the zero-shot probe folders. Everything written
 here is derived from those files: per-seed, per-dataset scores; calibration; macro risk-coverage curves; reliability
-bins; zero-shot probes; and the valpub recipe sweep. imj.make_figures draws every figure from this file and
+bins; zero-shot probes; and the valpub recipe sweep. decision_vlm.make_figures draws every figure from this file and
 results/paper_stats.json.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from imj.paper_stats import CLS_ARMS, ML_ARMS, load_cls, softmax
+from decision_vlm.paper_stats import CLS_ARMS, ML_ARMS, load_cls, softmax
 
 ARM_INFO = {
     "A'": {"model": "Qwen3.5-9B", "size": "9B", "format": "generative (read as option probabilities)",
@@ -42,23 +42,23 @@ ARM_INFO["B4-ML"] = dict(ARM_INFO["B4"])
 ARM_INFO["F-ML"] = dict(ARM_INFO["F"])
 
 ZERO_SHOT = {  # model -> (image run, blank-image run), devselect surface
-    "Qwen3.5-9B": ("imj_probe_zs/qwen_causal", "imj_probe_zs/qwen_causal_blank"),
-    "elephant-1 9B": ("imj_probe_zs/elephant_noncausal", "imj_probe_zs/elephant_noncausal_blank"),
-    "Valen-Decision 9B": ("imj_E_valenzs/valen", "imj_E_valenzs/valen_blank"),
-    "pplx-decider-flash 4B": ("imj_pplxflash_zs/pplx", "imj_pplxflash_zs/pplx_blank"),
-    "d1-2B": ("imj_D_d1zs/d1", "imj_D_d1zs/d1_blank"),
+    "Qwen3.5-9B": ("dvlm_probe_zs/qwen_causal", "dvlm_probe_zs/qwen_causal_blank"),
+    "elephant-1 9B": ("dvlm_probe_zs/elephant_noncausal", "dvlm_probe_zs/elephant_noncausal_blank"),
+    "Valen-Decision 9B": ("dvlm_E_valenzs/valen", "dvlm_E_valenzs/valen_blank"),
+    "pplx-decider-flash 4B": ("dvlm_pplxflash_zs/pplx", "dvlm_pplxflash_zs/pplx_blank"),
+    "d1-2B": ("dvlm_D_d1zs/d1", "dvlm_D_d1zs/d1_blank"),
 }
 ZS_TO_ARM = {"Qwen3.5-9B": "B", "elephant-1 9B": "C", "Valen-Decision 9B": "E", "pplx-decider-flash 4B": "F",
              "d1-2B": "D"}
 
 SWEEP = {  # valpub-only recipe sweep on arm C (elephant-1 9B), seed 1337
-    "1 epoch, lr 2e-5": "imj_C_lr2e-5_s1337",
-    "1 epoch, lr 1e-4": "imj_C_lr1e-4_s1337",
-    "3 epochs, lr 2e-5": "imj_C_lr2e-5_s1337_ep3",
-    "3 epochs, lr 1e-4 (selected)": "imj_C_lr1e-4_s1337_ep3",
-    "30% data, 3 ep, lr 1e-4, r32": "imj_C_lr1e-4_s1337_ep3_sub30",
-    "30% data, 3 ep, lr 1e-4, r64": "imj_C_lr1e-4_s1337_ep3_sub30_r64",
-    "30% data, 3 ep, lr 2e-4, r32": "imj_C_lr2e-4_s1337_ep3_sub30",
+    "1 epoch, lr 2e-5": "dvlm_C_lr2e-5_s1337",
+    "1 epoch, lr 1e-4": "dvlm_C_lr1e-4_s1337",
+    "3 epochs, lr 2e-5": "dvlm_C_lr2e-5_s1337_ep3",
+    "3 epochs, lr 1e-4 (selected)": "dvlm_C_lr1e-4_s1337_ep3",
+    "30% data, 3 ep, lr 1e-4, r32": "dvlm_C_lr1e-4_s1337_ep3_sub30",
+    "30% data, 3 ep, lr 1e-4, r64": "dvlm_C_lr1e-4_s1337_ep3_sub30_r64",
+    "30% data, 3 ep, lr 2e-4, r32": "dvlm_C_lr2e-4_s1337_ep3_sub30",
 }
 
 GRID = np.linspace(0.05, 1.0, 96)
@@ -90,7 +90,7 @@ def ml_arm(root, runs):
     for run in runs:
         seed = int(run.split("_s")[-1].split("_")[0])
         if run.startswith("gen_"):
-            from imj.paper_stats import load_ml, ml_counts
+            from decision_vlm.paper_stats import load_ml, ml_counts
             d = load_ml(root, run)
             by = {}
             for ds in sorted({v["dataset"] for v in d.values()}):

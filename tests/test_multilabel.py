@@ -1,4 +1,4 @@
-"""Unit tests for imj.multilabel on the two question styles (chestdr, periapical).
+"""Unit tests for decision_vlm.multilabel on the two question styles (chestdr, periapical).
 The full round-trip over every deck row runs in build_decks_ml.py on the training machine. If a FLARE holdout predictions file
 exists locally, every multi-label case in it is also round-tripped here (703 cases)."""
 import json
@@ -7,7 +7,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from imj.multilabel import NO, YES, answer_string, decide, parse, to_binary_rows  # noqa: E402
+from decision_vlm.multilabel import NO, YES, answer_string, decide, parse, to_binary_rows  # noqa: E402
 
 CHEST = ("What radiological findings are present in this chest X-ray? Select all that apply from the following: "
          "Pleural Effusion, Nodule, Pneumonia, Cardiomegaly, Hilar Enlargement, Old Fracture, Fibrosis, Aortic "

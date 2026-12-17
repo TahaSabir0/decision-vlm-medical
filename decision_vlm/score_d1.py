@@ -10,14 +10,14 @@ d1 is not a OneJev model, so this does not go through train.sft. It uses d1's ow
   * readout: log-softmax over the vocabulary at the answer slot, each option's best single-token form
     (code or " code"), softmax over the options. d1's shipped temperature (calibration.json,
     T = 1.337) is switched off: we save raw scores and fit T on valpub like every other arm.
-Images: first 4 per row (deck already), capped with the baseline's 768² PIL cap (imj.patches.capped_size)
+Images: first 4 per row (deck already), capped with the baseline's 768² PIL cap (decision_vlm.patches.capped_size)
 before d1 sees them; d1's own cap (1,638,400 px) then does nothing.
 
-Output schema = imj.score's, so imj.metrics runs unchanged. "logits" here are the log option
+Output schema = decision_vlm.score's, so decision_vlm.metrics runs unchanged. "logits" here are the log option
 probabilities at T = 1 (softmax-equivalent to the restricted logits).
 
-  python -m imj.score_d1 --model $IMJ/models/d1-2B \
-      --deck valpub=$IMJ/data/valpub_cls.jsonl --out_dir <run>/preds [--blank] [--limit N]
+  python -m decision_vlm.score_d1 --model $WORKDIR/models/d1-2B \
+      --deck valpub=$WORKDIR/data/valpub_cls.jsonl --out_dir <run>/preds [--blank] [--limit N]
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ import sys
 import time
 from pathlib import Path
 
-from imj.patches import IMAGE_MAX_PIXELS, capped_size
+from decision_vlm.patches import IMAGE_MAX_PIXELS, capped_size
 
 D1_REVISION = "652f920e544ea37f81e4b0ce89b81d4ed0da90b1"  # LiquidAI/d1-2B main, 2026-11-03
 
@@ -87,7 +87,7 @@ def main() -> int:
     ap.add_argument("--deck", action="append", required=True, help="NAME=PATH, repeatable")
     ap.add_argument("--out_dir", required=True)
     ap.add_argument("--blank", action="store_true", help="blank-image control: gray images, same sizes")
-    ap.add_argument("--adapter", default=None, help="LoRA adapter dir from imj.train_d1 (optional)")
+    ap.add_argument("--adapter", default=None, help="LoRA adapter dir from decision_vlm.train_d1 (optional)")
     ap.add_argument("--head", choices=["bf16", "fp32"], default="bf16",
                     help="LM-head precision at the answer slot (bf16 = as shipped; the 8 Nov zero-shot run)")
     ap.add_argument("--limit", type=int, default=0)
@@ -112,7 +112,7 @@ def main() -> int:
     engine = model.engine                     # SystemOne: tokenizer, recorded mask / codes / set size
     install_head(sys.modules[type(engine).__module__.rsplit(".", 1)[0] + ".slots"], a.head)
     shipped_t = engine.calibration.default if engine.calibration else None
-    engine.calibration = None                 # raw scores; T is fitted on valpub (imj.metrics)
+    engine.calibration = None                 # raw scores; T is fitted on valpub (decision_vlm.metrics)
     if engine.attention != "set":
         raise SystemExit(f"expected d1's recorded `set` attention, got {engine.attention!r}")
     prompt_mod = __import__(type(engine).__module__.rsplit(".", 1)[0] + ".prompt", fromlist=["Choice"])

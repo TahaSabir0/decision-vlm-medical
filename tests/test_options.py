@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from imj.options import parse, state_text  # noqa: E402
+from decision_vlm.options import parse, state_text  # noqa: E402
 
 CASES = [
     ("BUS-UCLM", "Question: What conclusion is supported by the breast ultrasound imaging? Options: A) Benign lesion "

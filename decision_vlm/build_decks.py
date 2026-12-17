@@ -11,7 +11,7 @@ Reads only (never writes) the source decks. Writes to --out:
 Every row must round-trip: the gold option's answer string equals the deck's answer (case-insensitive,
 as the scorer compares), and every image must exist. Any failure aborts.
 
-  python -m imj.build_decks --out $IMJ/data
+  python -m decision_vlm.build_decks --out $WORKDIR/data
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import json
 import os
 import sys
 
-from imj.options import parse, to_sft_row
+from decision_vlm.options import parse, to_sft_row
 
 # Frozen source decks exported from the FLARE internal splits (internal_splits_v2, seed 1337; see README).
 SOURCE = os.environ.get("SOURCE_DECKS", "source_decks")

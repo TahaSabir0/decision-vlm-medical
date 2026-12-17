@@ -12,8 +12,8 @@ Runs in the baseline's env, used as is. $BASELINE_EVAL must provide baseline_eva
 PeftModel) and baseline_render.{IMAGE_MAX_PIXELS, chat_text, load_images}; the public FLARE26-Hexapus
 evaluation/eval_adapter.py implements the same loading and prompt.
 
-  python -m imj.score_aprime --adapter $BASELINE_RUNS/gen_cls_s1337 \
-      --deck holdout=$IMJ/data/holdout_cls.jsonl --out_dir <run>/preds
+  python -m decision_vlm.score_aprime --adapter $BASELINE_RUNS/gen_cls_s1337 \
+      --deck holdout=$WORKDIR/data/holdout_cls.jsonl --out_dir <run>/preds
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base_model", default="models/Qwen3.5-9B")
     ap.add_argument("--adapter", required=True)
-    ap.add_argument("--deck", action="append", required=True, help="NAME=PATH of an imj deck, repeatable")
+    ap.add_argument("--deck", action="append", required=True, help="NAME=PATH of an decision_vlm deck, repeatable")
     ap.add_argument("--out_dir", required=True)
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()

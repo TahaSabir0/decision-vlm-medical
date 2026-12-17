@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Build the d1-2B env (arm D candidate) on the training machine. CPU + network only; no GPU is used.
 # Separate from env/ (OneJev pins an older transformers; d1 needs >= 5.19 and its own remote code).
-#   bash env/setup_env_d1.sh            (from $IMJ, your working directory)
+#   bash env/setup_env_d1.sh            (from $WORKDIR, your working directory)
 set -euo pipefail
-IMJ=${IMJ:-$PWD}
-D1_REVISION=652f920e544ea37f81e4b0ce89b81d4ed0da90b1   # = imj/score_d1.py D1_REVISION
+WORKDIR=${WORKDIR:-$PWD}
+D1_REVISION=652f920e544ea37f81e4b0ce89b81d4ed0da90b1   # = decision_vlm/score_d1.py D1_REVISION
 source "${CONDA_SH:-$HOME/miniconda3/etc/profile.d/conda.sh}"
-cd "$IMJ"
+cd "$WORKDIR"
 mkdir -p models env_logs
 
-[ -x env-d1/bin/python ] || conda create -y -q -p "$IMJ/env-d1" -c conda-forge --override-channels python=3.11 pip
-conda activate "$IMJ/env-d1"
-export PIP_CACHE_DIR="$IMJ/.pip-cache" HF_HOME="$IMJ/.hf"
+[ -x env-d1/bin/python ] || conda create -y -q -p "$WORKDIR/env-d1" -c conda-forge --override-channels python=3.11 pip
+conda activate "$WORKDIR/env-d1"
+export PIP_CACHE_DIR="$WORKDIR/.pip-cache" HF_HOME="$WORKDIR/.hf"
 
 # torch for sm_120 (Blackwell), as env/; transformers at the version d1's config records
 python -m pip install -q torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128

@@ -6,23 +6,23 @@ set -euo pipefail
 GPU=$1; shift
 SEEDS=${*:-1337 2026 42}
 HERE=$(cd "$(dirname "$0")" && pwd)
-IMJ=${IMJ:-$PWD}
+WORKDIR=${WORKDIR:-$PWD}
 export CUDA_VISIBLE_DEVICES="$GPU"
 source "${CONDA_SH:-$HOME/miniconda3/etc/profile.d/conda.sh}"
 conda activate "${BASELINE_ENV:?conda env of the generative baseline}"
 export PYTHONPATH="$(cd "$HERE/.." && pwd)" HF_HUB_OFFLINE=1 OMP_NUM_THREADS=8 MKL_NUM_THREADS=8
 for s in $SEEDS; do
   ADP=$BASELINE_RUNS/gen_cls_s$s
-  OUT=$IMJ/runs/imj_Aprime_s$s
+  OUT=$WORKDIR/runs/dvlm_Aprime_s$s
   [ ! -e "$OUT/preds/holdout.preds.jsonl" ] || { echo "skip $OUT (exists)"; continue; }
   mkdir -p "$OUT"
-  python -m imj.score_aprime --adapter "$ADP" --deck valpub="$IMJ/data/valpub_cls.jsonl" \
-    --deck holdout="$IMJ/data/holdout_cls.jsonl" --out_dir "$OUT/preds"
+  python -m decision_vlm.score_aprime --adapter "$ADP" --deck valpub="$WORKDIR/data/valpub_cls.jsonl" \
+    --deck holdout="$WORKDIR/data/holdout_cls.jsonl" --out_dir "$OUT/preds"
 done
 # metrics in this project's env (the baseline env is only used for inference)
 source "$HERE/../env/activate.sh"
 for s in $SEEDS; do
-  python -m imj.metrics --preds_dir "$IMJ/runs/imj_Aprime_s$s/preds" --priors "$DATA/priors.json" \
-    --out "$IMJ/runs/imj_Aprime_s$s/metrics_final.json"
+  python -m decision_vlm.metrics --preds_dir "$WORKDIR/runs/dvlm_Aprime_s$s/preds" --priors "$DATA/priors.json" \
+    --out "$WORKDIR/runs/dvlm_Aprime_s$s/metrics_final.json"
 done
 echo "APRIME_DONE $(date -Is)"

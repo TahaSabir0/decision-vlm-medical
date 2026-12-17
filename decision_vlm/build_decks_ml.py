@@ -1,4 +1,4 @@
-"""Build this project's multi-label decks (train.sft yes/no rows, imj.multilabel) from the frozen source decks.
+"""Build this project's multi-label decks (train.sft yes/no rows, decision_vlm.multilabel) from the frozen source decks.
 
 Reads only (never writes) the source decks. Writes to --out:
   train_ml.jsonl      source train_ml.jsonl                     (arm A's multi-label training rows)
@@ -12,7 +12,7 @@ One input case -> one row per label. Every case must round-trip: the gold label 
 joined with the deck's separator, scores as the deck's own answer string (exact match after the scorer's split +
 lowercase), and every image must exist. Any failure aborts.
 
-  python -m imj.build_decks_ml --out $IMJ/data
+  python -m decision_vlm.build_decks_ml --out $WORKDIR/data
 """
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ import os
 import re
 import sys
 
-from imj.build_decks import EXCLUDED_DATASETS, SOURCE, VALPUB, media_for, read_jsonl
-from imj.multilabel import YES, answer_string, to_binary_rows
-from imj.options import state_text
+from decision_vlm.build_decks import EXCLUDED_DATASETS, SOURCE, VALPUB, media_for, read_jsonl
+from decision_vlm.multilabel import YES, answer_string, to_binary_rows
+from decision_vlm.options import state_text
 
 TASK = "multi-label classification"
 

@@ -1,11 +1,11 @@
-"""Train arm B or C: OneJev's train.sft with this project's patches (imj.patches). All sft.py flags pass
+"""Train arm B or C: OneJev's train.sft with this project's patches (decision_vlm.patches). All sft.py flags pass
 through unchanged; the launcher (jobs/train_arm.sh) pins every one of them explicitly.
 
-  PYTHONPATH=$IMJ/OneJev:<repo> python -m imj.train --model ... --train ... --multimodal ...
+  PYTHONPATH=$WORKDIR/OneJev:<repo> python -m decision_vlm.train --model ... --train ... --multimodal ...
 """
 import sys
 
-from imj import patches
+from decision_vlm import patches
 
 
 def main(argv=None) -> int:

@@ -1,4 +1,4 @@
-"""CPU checks of imj.packed.make_layout: the causal (B4-ML) mask equals K separate causal prompts sharing a prefix,
+"""CPU checks of decision_vlm.packed.make_layout: the causal (B4-ML) mask equals K separate causal prompts sharing a prefix,
 and the default (arm C) mask is unchanged."""
 import os
 import sys
@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import torch  # noqa: E402
 
-from imj.packed import PAD, PREFIX, make_layout  # noqa: E402
+from decision_vlm.packed import PAD, PREFIX, make_layout  # noqa: E402
 
 PREFIXES = [5, 3]
 BLOCKS = [[2, 4, 1], [3, 2]]

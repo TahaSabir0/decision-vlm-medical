@@ -2,17 +2,17 @@
 # Build the pplx-decider-flash-v1.3 env (zero-shot probe) on the training machine. CPU + network only; no GPU is used.
 # Pins = the checkpoint's requirements.txt (torch 2.14.0, torchvision 0.29.0, transformers 5.17.0, safetensors 0.8.0,
 # pillow 12.3.0, huggingface-hub 1.31.0). Separate from env/, env-d1, env-valen.
-#   bash env/setup_env_pplx.sh            (from $IMJ, your working directory)
+#   bash env/setup_env_pplx.sh            (from $WORKDIR, your working directory)
 set -euo pipefail
-IMJ=${IMJ:-$PWD}
-PPLX_REVISION=d06fb3f2d97e0a52325a0d463c450cf0338f44fe   # = imj/score_pplx.py PPLX_REVISION
+WORKDIR=${WORKDIR:-$PWD}
+PPLX_REVISION=d06fb3f2d97e0a52325a0d463c450cf0338f44fe   # = decision_vlm/score_pplx.py PPLX_REVISION
 source "${CONDA_SH:-$HOME/miniconda3/etc/profile.d/conda.sh}"
-cd "$IMJ"
+cd "$WORKDIR"
 mkdir -p models env_logs
 
-[ -x env-pplx/bin/python ] || conda create -y -q -p "$IMJ/env-pplx" -c conda-forge --override-channels python=3.12 pip
-conda activate "$IMJ/env-pplx"
-export PIP_CACHE_DIR="$IMJ/.pip-cache" HF_HOME="$IMJ/.hf"
+[ -x env-pplx/bin/python ] || conda create -y -q -p "$WORKDIR/env-pplx" -c conda-forge --override-channels python=3.12 pip
+conda activate "$WORKDIR/env-pplx"
+export PIP_CACHE_DIR="$WORKDIR/.pip-cache" HF_HOME="$WORKDIR/.hf"
 
 # torch with sm_120 kernels: cu130 wheels (driver 590 / CUDA 13.1), else cu128
 python -m pip install -q torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cu130 \

@@ -2,18 +2,18 @@
 # Build this project's env and runtime on the training machine. CPU + network only; no GPU is used.
 # Mirrors elephant-1's setup.sh (OneJev @81ce62f + serve.patch, constraints.txt), with torch 2.8.0 cu128
 # from the PyTorch index instead of the pytorch:2.8.0-cuda12.8 docker image (for machines without Docker).
-#   bash env/setup_env.sh            (from $IMJ, your working directory)
+#   bash env/setup_env.sh            (from $WORKDIR, your working directory)
 set -euo pipefail
-IMJ=${IMJ:-$PWD}
+WORKDIR=${WORKDIR:-$PWD}
 ONEJEV=81ce62f1597c91e46767d4d02d6ac2e18534fe94
 source "${CONDA_SH:-$HOME/miniconda3/etc/profile.d/conda.sh}"
-cd "$IMJ"
+cd "$WORKDIR"
 mkdir -p models data runs logs env_logs
 
 # 1. env as a prefix inside the project folder (not a named env in the shared miniconda)
-[ -x env/bin/python ] || conda create -y -q -p "$IMJ/env" -c conda-forge --override-channels python=3.11 pip
-conda activate "$IMJ/env"
-export PIP_CACHE_DIR="$IMJ/.pip-cache"   # /home is full
+[ -x env/bin/python ] || conda create -y -q -p "$WORKDIR/env" -c conda-forge --override-channels python=3.11 pip
+conda activate "$WORKDIR/env"
+export PIP_CACHE_DIR="$WORKDIR/.pip-cache"   # /home is full
 
 # 2. elephant-1 repo files (small) + weights
 python -m pip install -q "huggingface_hub==2.2.0" hf_xet   # the version in elephant's constraints.txt
@@ -23,7 +23,7 @@ fi
 
 # 3. OneJev at the pinned commit + serve.patch (exactly as elephant-1/setup.sh)
 [ -d OneJev ] || git clone -q https://github.com/OmniJev/OneJev.git
-git -C OneJev checkout -q -f $ONEJEV && git -C OneJev clean -fdq && git -C OneJev apply "$IMJ/models/elephant-1/serve.patch"
+git -C OneJev checkout -q -f $ONEJEV && git -C OneJev clean -fdq && git -C OneJev apply "$WORKDIR/models/elephant-1/serve.patch"
 git -C OneJev rev-parse HEAD
 
 # 4. torch for sm_120 (Blackwell): 2.8.0 + cu128, as the elephant image
@@ -39,7 +39,7 @@ if ! python -m pip install -q -c $C -c env_logs/image-torch.txt --no-build-isola
   echo "WARN causal-conv1d did not install (see env_logs/causal_conv1d.log): transformers falls back to torch"
 fi
 python -m pip freeze > env_logs/pip_freeze.txt
-PYTHONPATH="$IMJ/OneJev:$(cd "$(dirname "$0")/.." && pwd)" python - <<'EOF'
+PYTHONPATH="$WORKDIR/OneJev:$(cd "$(dirname "$0")/.." && pwd)" python - <<'EOF'
 import torch, transformers, peft
 print("torch", torch.__version__, "cuda", torch.version.cuda, "transformers", transformers.__version__, "peft", peft.__version__)
 try:

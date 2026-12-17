@@ -4,7 +4,7 @@ Tokenizes every row of the given decks with Perplexity's own Encoder (processor 
 marker per sequence at the last position, option count <= 255, answer codes = single tokens matching
 decision_config.json, max sequence length. Writes the first rendered prompt of each deck.
 
-  python -m imj.check_pplx --model $PPLX --deck valpub=$DATA/valpub_cls.jsonl --deck devselect=... --out <dir>
+  python -m decision_vlm.check_pplx --model $PPLX --deck valpub=$DATA/valpub_cls.jsonl --deck devselect=... --out <dir>
 """
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ import json
 import os
 from pathlib import Path
 
-from imj.score_d1 import load_rows
-from imj.score_pplx import PPLX_REVISION, request, runtime
+from decision_vlm.score_d1 import load_rows
+from decision_vlm.score_pplx import PPLX_REVISION, request, runtime
 
 
 def main() -> int:
@@ -22,7 +22,7 @@ def main() -> int:
     ap.add_argument("--model", required=True)
     ap.add_argument("--deck", action="append", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--train", default=None, help="train deck: also write its lengths cache for imj.train_pplx")
+    ap.add_argument("--train", default=None, help="train deck: also write its lengths cache for decision_vlm.train_pplx")
     a = ap.parse_args()
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     from transformers import AutoProcessor
@@ -61,7 +61,7 @@ def main() -> int:
         report[name] = {"rows": len(rows), "max_len": lengths[-1], "p50_len": lengths[len(lengths) // 2],
                         "max_options": kmax}
         print(name, report[name], flush=True)
-    if a.train:  # training-row lengths, cached for imj.train_pplx (same key and encoding as there)
+    if a.train:  # training-row lengths, cached for decision_vlm.train_pplx (same key and encoding as there)
         rows = load_rows(a.train)
         lengths = []
         for r in rows:

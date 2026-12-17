@@ -7,12 +7,12 @@ RUN=$1 GPU=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
 source "$HERE/../env/activate_d1.sh"
 export CUDA_VISIBLE_DEVICES="$GPU"
-OUT=$IMJ/runs/$RUN
-case $RUN in imj_D_*) ;; *) echo "not an arm-D run: $RUN"; exit 2 ;; esac
+OUT=$WORKDIR/runs/$RUN
+case $RUN in dvlm_D_*) ;; *) echo "not an arm-D run: $RUN"; exit 2 ;; esac
 [ -e "$OUT/adapter/readout.json" ] || { echo "no adapter in $OUT"; exit 2; }
 [ ! -e "$OUT/final/holdout.preds.jsonl" ] || { echo "holdout already scored for $RUN; refusing (touch once)"; exit 2; }
 md5sum "$DATA"/holdout_cls.jsonl >> "$OUT/deck_md5.txt"
-python -m imj.score_d1 --model "$D1" --adapter "$OUT/adapter" --head fp32 \
+python -m decision_vlm.score_d1 --model "$D1" --adapter "$OUT/adapter" --head fp32 \
   --deck valpub="$DATA/valpub_cls.jsonl" --deck holdout="$DATA/holdout_cls.jsonl" --out_dir "$OUT/final"
-python -m imj.metrics --preds_dir "$OUT/final" --priors "$DATA/priors.json" --out "$OUT/metrics_final.json"
+python -m decision_vlm.metrics --preds_dir "$OUT/final" --priors "$DATA/priors.json" --out "$OUT/metrics_final.json"
 echo "FINAL_EVAL_DONE $RUN $(date -Is)"

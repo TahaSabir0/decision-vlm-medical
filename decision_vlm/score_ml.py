@@ -1,13 +1,13 @@
-"""Score multi-label decks with arm C or F on the packed layout (imj.packed), zero-shot or + adapter from imj.train_ml.
+"""Score multi-label decks with arm C or F on the packed layout (decision_vlm.packed), zero-shot or + adapter from decision_vlm.train_ml.
 One pred row per case: labels, (yes, no) logits per label, z = yes - no, gold label indices, gold answer string.
-Frozen order (labels in question order; C's frozen yes/no rendering). Metrics later on CPU (imj.metrics_ml).
+Frozen order (labels in question order; C's frozen yes/no rendering). Metrics later on CPU (decision_vlm.metrics_ml).
 
 --check N: for the first N cases also run each label question on its own (C: OneJev's per-row batch_scores, the path
 every cls arm used; F: Perplexity's `separate` mode) and report max |delta z| packed vs per-question.
 For C the two are the same computation (exact up to bf16 kernel noise); for F they differ by design (context sees
 the questions in `isolated`).
 
-  python -m imj.score_ml --arm C --model $ELEPHANT --deck valpub=$DATA/valpub_ml.jsonl --out_dir <run>/preds \
+  python -m decision_vlm.score_ml --arm C --model $ELEPHANT --deck valpub=$DATA/valpub_ml.jsonl --out_dir <run>/preds \
       [--adapter <run>/adapter] [--limit-cases N] [--check N] [--blank]
 """
 from __future__ import annotations
@@ -18,8 +18,8 @@ import os
 import time
 from pathlib import Path
 
-from imj.packed import case_meta, group_cases
-from imj.train_d1 import length_bucket_batches
+from decision_vlm.packed import case_meta, group_cases
+from decision_vlm.train_d1 import length_bucket_batches
 
 
 def main() -> int:
@@ -40,8 +40,8 @@ def main() -> int:
     import torch
     import transformers
 
-    from imj.score_d1 import load_rows
-    from imj.train_ml import load_backend
+    from decision_vlm.score_d1 import load_rows
+    from decision_vlm.train_ml import load_backend
 
     torch.manual_seed(1337)
     backend, bmeta = load_backend(a.arm, a.model, a.device, train=False)

@@ -9,7 +9,7 @@
    saved as lossless PNGs, compare (a) Valen's own model.predict() on those files with (b) this project's
    batched path (PILCompiler + forward_states), single and batched (padding). Also lists the LoRA targets.
 
-  python -m imj.check_valen --model $VALEN --data $DATA --out $IMJ/data/valen_check [--model-test 3]
+  python -m decision_vlm.check_valen --model $VALEN --data $DATA --out $WORKDIR/data/valen_check [--model-test 3]
 """
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
 
-from imj.score_d1 import images_for, load_rows
-from imj.score_valen import VALEN_REVISION, compile_row, make_compiler
+from decision_vlm.score_d1 import images_for, load_rows
+from decision_vlm.score_valen import VALEN_REVISION, compile_row, make_compiler
 
 _C = None
 
@@ -102,8 +102,8 @@ def model_test(model_dir, data, n):
     import torch
     from transformers import AutoProcessor
 
-    from imj.score_valen import LETTERS, forward_states, load_model, runtime
-    from imj.train_valen import lora_targets
+    from decision_vlm.score_valen import LETTERS, forward_states, load_model, runtime
+    from decision_vlm.train_valen import lora_targets
 
     torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", "8")))
     t0 = time.perf_counter()
@@ -126,7 +126,7 @@ def model_test(model_dir, data, n):
         if len(pick) == n:
             break
     cmp = []
-    with tempfile.TemporaryDirectory(prefix="imj-valen-") as tmp, torch.inference_mode():
+    with tempfile.TemporaryDirectory(prefix="decision_vlm-valen-") as tmp, torch.inference_mode():
         mine_states, natives = [], []
         for ri, r in enumerate(pick):
             names = list(r["question"]["criteria"])

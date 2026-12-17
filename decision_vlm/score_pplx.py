@@ -10,14 +10,14 @@ readout over 255 answer codes. It is not a OneJev model. We use Perplexity's own
     the protocol has no per-image labels, so the baseline's "Image-i:" markers are not reproduced);
   * mask: full-attention layers noncausal over the whole sequence, GatedDeltaNet layers causal (their hook);
   * readout: `Decider.logits()` = the readout head at the marker, valid options only, before the shipped
-    temperature (1.33). Raw logits are saved; T is fitted on valpub (imj.metrics), as every arm.
-Images: first 4 per row (deck already), capped with the baseline's 768² PIL cap (imj.score_d1.images_for) and handed to
+    temperature (1.33). Raw logits are saved; T is fitted on valpub (decision_vlm.metrics), as every arm.
+Images: first 4 per row (deck already), capped with the baseline's 768² PIL cap (decision_vlm.score_d1.images_for) and handed to
 the Decider as PIL images, as every other arm. Their processor would allow 1.6 MP; capped images are below that
 and keep their size (images under 65,536 px are upscaled by their processor's minimum, as shipped).
 
-Output schema = imj.score's, so imj.metrics runs unchanged.
+Output schema = decision_vlm.score's, so decision_vlm.metrics runs unchanged.
 
-  python -m imj.score_pplx --model $PPLX --deck valpub=$DATA/valpub_cls.jsonl --out_dir <run>/preds [--blank] [--limit N]
+  python -m decision_vlm.score_pplx --model $PPLX --deck valpub=$DATA/valpub_cls.jsonl --out_dir <run>/preds [--blank] [--limit N]
 """
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ import sys
 import time
 from pathlib import Path
 
-from imj.patches import IMAGE_MAX_PIXELS
-from imj.score_d1 import images_for, load_rows
+from decision_vlm.patches import IMAGE_MAX_PIXELS
+from decision_vlm.score_d1 import images_for, load_rows
 
 PPLX_REVISION = "d06fb3f2d97e0a52325a0d463c450cf0338f44fe"  # perplexity-ai/pplx-decider-flash-v1.3 main, 2026-11-10
 
@@ -61,7 +61,7 @@ def main() -> int:
     ap.add_argument("--deck", action="append", required=True, help="NAME=PATH, repeatable")
     ap.add_argument("--out_dir", required=True)
     ap.add_argument("--blank", action="store_true", help="blank-image control: gray images, same sizes")
-    ap.add_argument("--adapter", default=None, help="LoRA adapter dir from imj.train_pplx (optional)")
+    ap.add_argument("--adapter", default=None, help="LoRA adapter dir from decision_vlm.train_pplx (optional)")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--batch-tokens", type=int, default=16384)
     ap.add_argument("--chunk", type=int, default=64, help="rows handed to Decider.logits per call")

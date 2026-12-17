@@ -4,7 +4,7 @@
   2. the slot letters are the same token ids in Qwen3.5-9B and elephant-1;
   3. one rendered prompt per dataset (written to --out for reading), token length stats per deck.
 
-  python -m imj.check --out $IMJ/data/check
+  python -m decision_vlm.check --out $WORKDIR/data/check
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import json
 import os
 from pathlib import Path
 
-from imj import patches
+from decision_vlm import patches
 
 
 def main() -> int:

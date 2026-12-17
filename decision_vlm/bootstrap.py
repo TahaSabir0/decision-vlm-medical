@@ -8,7 +8,7 @@ Resampling is paired and stratified by dataset: in each replicate, every dataset
 replacement (same size as the dataset), and the SAME draw is used for both runs. This captures the
 uncertainty from which test questions we happened to have; it does not capture seed-to-seed training noise.
 
-  python -m imj.bootstrap --a <run_a>/final/holdout.preds.jsonl --b <run_b>/final/holdout.preds.jsonl \
+  python -m decision_vlm.bootstrap --a <run_a>/final/holdout.preds.jsonl --b <run_b>/final/holdout.preds.jsonl \
       [--n 5000] [--seed 0] [--out file.json]
 """
 from __future__ import annotations

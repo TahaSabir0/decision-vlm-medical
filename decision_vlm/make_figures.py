@@ -1,6 +1,6 @@
 """Draw every README figure from results/summary.json and results/paper_stats.json. CPU only.
 
-  python -m imj.make_figures [--results results] [--out results/figures]
+  python -m decision_vlm.make_figures [--results results] [--out results/figures]
 
 Each figure is written twice (light and dark, PNG + SVG) so the README can follow GitHub's theme.
 Colour encodes the training setup, never the rank:

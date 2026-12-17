@@ -3,10 +3,10 @@
 Frozen production rendering (no option permutation), the same readout code as training
 (train.sft.collect_mm -> train.common.batch_scores). Output: one JSONL per deck with, per row,
 id, dataset, option names (in slot order), their answer strings, slot logits, gold index. Metrics
-come later on CPU (imj.metrics), so nothing here makes a selection decision.
+come later on CPU (decision_vlm.metrics), so nothing here makes a selection decision.
 
-  python -m imj.score --model $IMJ/models/elephant-1 --attention noncausal \
-      --deck holdout=$IMJ/data/holdout_cls.jsonl --out_dir <run>/preds [--adapter <run>/adapter] [--blank]
+  python -m decision_vlm.score --model $WORKDIR/models/elephant-1 --attention noncausal \
+      --deck holdout=$WORKDIR/data/holdout_cls.jsonl --out_dir <run>/preds [--adapter <run>/adapter] [--blank]
 """
 from __future__ import annotations
 
@@ -16,13 +16,13 @@ import os
 import time
 from pathlib import Path
 
-from imj import patches
+from decision_vlm import patches
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, help="base checkpoint (Qwen3.5-9B or elephant-1)")
-    ap.add_argument("--adapter", default=None, help="LoRA adapter dir from imj.train (optional)")
+    ap.add_argument("--adapter", default=None, help="LoRA adapter dir from decision_vlm.train (optional)")
     ap.add_argument("--attention", choices=["causal", "noncausal"], required=True)
     ap.add_argument("--deck", action="append", required=True, help="NAME=PATH, repeatable")
     ap.add_argument("--out_dir", required=True)

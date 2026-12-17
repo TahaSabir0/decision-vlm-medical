@@ -1,6 +1,6 @@
-"""Multi-label metrics for one run's per-case predictions (imj.score_ml output). CPU only.
+"""Multi-label metrics for one run's per-case predictions (decision_vlm.score_ml output). CPU only.
 
-Per case: P(yes) = sigmoid(z / T) per label -> label set (imj.multilabel.decide) -> answer string -> the FLARE scorer
+Per case: P(yes) = sigmoid(z / T) per label -> label set (decision_vlm.multilabel.decide) -> answer string -> the FLARE scorer
 (micro-F1 per dataset, then the unweighted macro over datasets; never pooled).
   * Headline: tau = 0.5 on the raw P(yes) (fixed rule, nothing selected). A global temperature does not move a
     binary decision at 0.5, so the headline is T-invariant.
@@ -11,7 +11,7 @@ Per case: P(yes) = sigmoid(z / T) per label -> label set (imj.multilabel.decide)
   * Diagnostics: label precision / recall, mean predicted vs gold labels per case, fallback rate (no label passed
     tau, the argmax label was emitted).
 
-  python -m imj.metrics_ml --preds_dir <run>/preds --out <run>/metrics_ml.json
+  python -m decision_vlm.metrics_ml --preds_dir <run>/preds --out <run>/metrics_ml.json
 """
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from imj.metrics import SCORER, T_GRID, load
-from imj.multilabel import answer_string, decide
+from decision_vlm.metrics import SCORER, T_GRID, load
+from decision_vlm.multilabel import answer_string, decide
 
 TASK = "multi-label classification"
 TAU_GRID = [round(0.05 * i, 2) for i in range(1, 20)]

@@ -13,15 +13,15 @@ heads.py, compiler.py, block_attention.py, responses.py), and used here exactly 
   * mask: the checkpoint's recorded `bbox_blocks` attention (state bidirectional and blind to the
     suffix; the decision block bidirectional and sees the state; GatedDeltaNet layers stay causal);
   * readout: the Mixer head's one logit per candidate; softmax over candidates = Valen's
-    responses.answer at temperature 1. Raw logits are saved; T is fitted on valpub (imj.metrics).
-Images: first 4 per row (deck already), capped with the baseline's 768² PIL cap (imj.patches.capped_size)
+    responses.answer at temperature 1. Raw logits are saved; T is fitted on valpub (decision_vlm.metrics).
+Images: first 4 per row (deck already), capped with the baseline's 768² PIL cap (decision_vlm.patches.capped_size)
 before Valen's processor sees them, as every other arm. The only change to Valen's runtime is that
 the Compiler is handed these PIL images instead of file paths (PILCompiler below); everything after
 apply_chat_template is Valen's code.
 
-Output schema = imj.score's, so imj.metrics runs unchanged.
+Output schema = decision_vlm.score's, so decision_vlm.metrics runs unchanged.
 
-  python -m imj.score_valen --model $VALEN --deck valpub=$DATA/valpub_cls.jsonl --out_dir <run>/preds \
+  python -m decision_vlm.score_valen --model $VALEN --deck valpub=$DATA/valpub_cls.jsonl --out_dir <run>/preds \
       [--adapter <run>/adapter] [--blank] [--limit N]
 """
 from __future__ import annotations
@@ -34,8 +34,8 @@ import sys
 import time
 from pathlib import Path
 
-from imj.patches import IMAGE_MAX_PIXELS
-from imj.score_d1 import images_for, load_rows
+from decision_vlm.patches import IMAGE_MAX_PIXELS
+from decision_vlm.score_d1 import images_for, load_rows
 
 VALEN_REVISION = "5a512117ebc0f2b69f311becfcf47cdef8abf568"  # Valen-Team/Valen-Decision-1.5-9B main, 2026-11-12
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -122,7 +122,7 @@ def main() -> int:
     ap.add_argument("--model", required=True, help="local snapshot of Valen-Decision-1.5-9B at VALEN_REVISION")
     ap.add_argument("--deck", action="append", required=True, help="NAME=PATH, repeatable")
     ap.add_argument("--out_dir", required=True)
-    ap.add_argument("--adapter", default=None, help="LoRA adapter dir from imj.train_valen (optional)")
+    ap.add_argument("--adapter", default=None, help="LoRA adapter dir from decision_vlm.train_valen (optional)")
     ap.add_argument("--blank", action="store_true", help="blank-image control: gray images, same sizes")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--batch-tokens", type=int, default=16384)

@@ -1,19 +1,20 @@
-"""Train arm E: Valen-Decision-1.5-9B + LoRA with arm C's decision recipe, on Valen's own prompt, mask and head.
+"""Train arm F: pplx-decider-flash-v1.3 (Qwen3.5-4B) + LoRA with arm C's decision recipe, on Perplexity's own prompt,
+mask and readout.
 
-Valen is not a OneJev model, so this re-implements OneJev train.sft's recipe exactly as imj.train_d1 does
-(read in code, `81ce62f`): CE + brier_weight * Brier over the K options, mean over rows, micro-batches
-weighted by their share of the step's rows; option order shuffled per (seed, epoch, row) with
-seed*1000003 + epoch*1000033 + i; length-sorted micro-batches (<= batch_tokens padded tokens, <= max_rows
-rows) shuffled with seed + epoch and accumulated to >= accum_rows rows per step; AdamW (0.9, 0.95),
-eps 1e-8, cosine with warmup_frac warmup, grad clip; LoRA weights fp32 on a bf16 base, no autocast;
-torch.manual_seed(seed) before get_peft_model.
-LoRA targets = C's rule (OneJev linear_projection_modules): every nn.Linear of the language model whose
-name contains "proj" (attention, GatedDeltaNet and MLP projections); the vision tower, Valen's decision
-head and its grounding head get no LoRA and stay frozen (C's readout, the LM head, is frozen too).
-Valen-specific (imj.score_valen): Valen's Compiler, `bbox_blocks` mask, Mixer-head logits as the option
-scores (softmax over candidates = Valen's own readout). Option keys A, B, ... follow the shown order.
+Recipe = decision_vlm.train_valen / decision_vlm.train_d1 (OneJev train.sft `81ce62f`, read in code): CE + brier_weight * Brier over the K
+options, mean over rows, micro-batches weighted by their share of the step's rows; option order shuffled per
+(seed, epoch, row) with seed*1000003 + epoch*1000033 + i; length-sorted micro-batches (<= batch_tokens padded tokens,
+<= max_rows rows) shuffled with seed + epoch and accumulated to >= accum_rows rows per step; AdamW (0.9, 0.95), eps 1e-8,
+cosine with warmup_frac warmup, grad clip; LoRA weights fp32 on a bf16 base, no autocast; torch.manual_seed(seed)
+before get_peft_model.
+LoRA targets = C's rule: every nn.Linear of the language model whose leaf name contains "proj" (attention,
+GatedDeltaNet and MLP projections); the vision tower and Perplexity's readout get no LoRA and stay frozen (C's readout,
+the LM head, is frozen too; Perplexity's own distillation also kept the readout frozen, decision_config.json).
+pplx-specific (decision_vlm.score_pplx): Perplexity's Encoder (protocol v4, `separate` layout: one sequence per row), their
+noncausal full-attention hook (installed by Decider), readout = linear head at the <|fim_suffix|> marker over the
+row's K answer codes, raw logits (no temperature), as `Decider.reference_logits` without inference_mode.
 
-  python -m imj.train_valen --model $VALEN --train $DATA/train_cls.jsonl --out <run> --lr 1e-4 --epochs 3 ...
+  python -m decision_vlm.train_pplx --model $PPLX --train $DATA/train_cls.jsonl --out <run> --lr 1e-4 --epochs 3 ...
 """
 from __future__ import annotations
 
@@ -25,9 +26,9 @@ import sys
 import time
 from pathlib import Path
 
-from imj.score_valen import VALEN_REVISION, compile_row, forward_states, load_model, make_compiler, runtime
-from imj.score_d1 import load_rows
-from imj.train_d1 import length_bucket_batches, plan_steps
+from decision_vlm.score_d1 import images_for, load_rows
+from decision_vlm.score_pplx import PPLX_REVISION, runtime
+from decision_vlm.train_d1 import length_bucket_batches, plan_steps
 
 
 def parse(argv):
@@ -44,13 +45,42 @@ def parse(argv):
     return p.parse_args(argv)
 
 
-def lora_targets(model):
-    """C's rule on Valen's module tree: Linear, inside backbone.language_model, 'proj' in the leaf name."""
+def row_request(row, names, blank=False):
+    """One FLARE row -> Decider request with the options in the given (shown) order (as decision_vlm.score_pplx.request)."""
+    return {"state": "",
+            "questions": {"q": {"type": "choice", "instructions": row["question"]["instructions"],
+                                "criteria": {n: None for n in names}}},
+            "images": images_for(row, blank)}
+
+
+def encode(decider, row, names):
+    plan = decider.encoder.plan(row_request(row, names), None, "separate")
+    if len(plan) != 1 or len(plan[0].keys) != 1 or plan[0].counts[0] != len(names):
+        raise SystemExit(f"{row['id']}: expected one sequence with one {len(names)}-option question")
+    return plan[0]
+
+
+def forward_logits(decider, encs, device):
+    """Decider.reference_logits with gradients: one left-padded batch, readout at each row's marker.
+    Returns [rows, max K] logits (fp32) and the per-row K."""
+    import torch
+    from pplx_decider.protocol import left_pad
+
+    inputs = {k: v.to(device) for k, v in left_pad(encs, decider.encoder.pad_id).items()}
+    hidden = decider.backbone(**inputs, use_cache=False).last_hidden_state
+    width = inputs["input_ids"].shape[1]
+    cols = torch.tensor([width - e.length + int(e.markers[0]) for e in encs], device=device)
+    z = decider.readout(hidden[torch.arange(len(encs), device=device), cols]).float()
+    return z, [e.counts[0] for e in encs]
+
+
+def lora_targets(backbone):
+    """C's rule on the Qwen3_5Model tree: Linear inside language_model, 'proj' in the leaf name."""
     import torch
 
     keep, skipped = [], []
-    for name, module in model.named_modules():
-        if type(module) is not torch.nn.Linear or not name.startswith("backbone.language_model."):
+    for name, module in backbone.named_modules():
+        if type(module) is not torch.nn.Linear or not name.startswith("language_model."):
             continue
         (keep if "proj" in name.rsplit(".", 1)[-1] else skipped).append(name)
     return keep, skipped
@@ -62,7 +92,7 @@ def main(argv=None) -> int:
     import torch
     import transformers
     from peft import LoraConfig, get_peft_model
-    from transformers import AutoProcessor, get_cosine_schedule_with_warmup
+    from transformers import get_cosine_schedule_with_warmup
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -70,30 +100,32 @@ def main(argv=None) -> int:
     random.seed(a.seed)
     torch.manual_seed(a.seed)
     device = torch.device(a.device)
+    if (Path(a.model) / "REVISION").read_text().strip() != PPLX_REVISION:
+        raise SystemExit("snapshot revision mismatch")
 
-    model = load_model(a.model, device)
-    processor = AutoProcessor.from_pretrained(a.model, trust_remote_code=True)
-    compiler = make_compiler(a.model, processor, model.config)
-    _, collate = runtime(a.model)
+    pplx_decider, _ = runtime(a.model)
+    decider = pplx_decider.Decider.from_pretrained(a.model, device=a.device, fast=False, mode="separate", locate=False)
+    backbone = decider.backbone
+    if device.type == "cuda" and next(backbone.parameters()).dtype != torch.bfloat16:
+        raise SystemExit("expected a bf16 backbone")
 
-    targets, skipped = lora_targets(model)
+    targets, skipped = lora_targets(backbone)
     kinds = sorted({n.split(".")[-1] for n in targets})
     torch.manual_seed(a.seed)
     lcfg = LoraConfig(r=a.lora_r, lora_alpha=a.lora_alpha, lora_dropout=a.lora_dropout, bias="none",
                       target_modules=targets)
-    peft_model = get_peft_model(model, lcfg)  # injects LoRA into `model`'s modules in place; base frozen
+    peft_model = get_peft_model(backbone, lcfg)  # injects LoRA into `backbone`'s modules in place; base frozen
     for prm in peft_model.parameters():
         if prm.requires_grad and prm.dtype != torch.float32:
             prm.data = prm.data.float()
     params = [p for p in peft_model.parameters() if p.requires_grad]
-    if any(p.requires_grad for p in model.head.parameters()) or (
-            model.grounding is not None and any(p.requires_grad for p in model.grounding.parameters())):
-        raise SystemExit("Valen's heads must stay frozen")
+    if any(p.requires_grad for p in decider.readout.parameters()):
+        raise SystemExit("Perplexity's readout must stay frozen")
     n_train = sum(p.numel() for p in params)
     print(f"LoRA: {len(targets)} modules, kinds {kinds}, {n_train:,} trainable params; "
           f"Linear without 'proj' (no LoRA): {len(skipped)}", flush=True)
     if a.grad_ckpt:
-        model.backbone.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        backbone.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
     rows = load_rows(a.train)
 
@@ -105,13 +137,13 @@ def main(argv=None) -> int:
         return shown, shown.index(next(iter(rows[i]["target"])))
 
     t0 = time.perf_counter()
-    cache = Path(a.train).with_suffix(".valen_lengths.json")  # written by imj.check_valen; order-independent
-    key = {"revision": VALEN_REVISION, "rows": len(rows), "ids": [rows[0]["id"], rows[-1]["id"]]}
+    cache = Path(a.train).with_suffix(".pplx_lengths.json")  # written by decision_vlm.check_pplx --train; order-independent
+    key = {"revision": PPLX_REVISION, "rows": len(rows), "ids": [rows[0]["id"], rows[-1]["id"]]}
     got = json.loads(cache.read_text()) if cache.exists() else {}
     if got.get("key") == key:
         lengths = got["lengths"]
     else:
-        lengths = [compile_row(compiler, r, list(r["question"]["criteria"])).compute_tokens for r in rows]
+        lengths = [encode(decider, r, list(r["question"]["criteria"])).length for r in rows]
         cache.write_text(json.dumps({"key": key, "lengths": lengths}))
     usable = [i for i in range(len(rows)) if lengths[i] <= a.max_len]
     print(f"lengths: {len(rows)} rows, max {max(lengths)}, mean {sum(lengths) / len(lengths):.0f}, "
@@ -129,32 +161,30 @@ def main(argv=None) -> int:
     warmup = max(1, int(round(a.warmup_frac * total)))
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=a.weight_decay, betas=(0.9, 0.95), eps=1e-8)
     sched = get_cosine_schedule_with_warmup(opt, num_warmup_steps=warmup, num_training_steps=max(total, 1))
-    meta = {"model": a.model, "revision": VALEN_REVISION, "args": vars(a), "lora_modules": len(targets),
+    meta = {"model": a.model, "revision": PPLX_REVISION, "args": vars(a), "lora_modules": len(targets),
             "lora_kinds": kinds, "linear_without_proj": skipped, "trainable_params": n_train,
             "steps_per_epoch": len(steps0), "total_steps": total, "warmup": warmup, "rows": len(rows),
-            "usable": len(usable), "mask": model.full_attention_mask, "head": dict(model.config.valen_head),
-            "head_frozen": True, "torch": torch.__version__, "transformers": transformers.__version__}
+            "usable": len(usable), "mask": "noncausal_full_attention (linear-attention layers causal)",
+            "readout": "pplx linear readout at <|fim_suffix|>, frozen", "layout": "separate",
+            "torch": torch.__version__, "transformers": transformers.__version__}
     (out / "train_meta.json").write_text(json.dumps(meta, indent=1))
     print(f"{len(steps0)} steps/epoch, {total} total, {warmup} warmup", flush=True)
 
     def forward(idx, epoch):
-        states, golds, ks = [], [], []
+        encs, golds = [], []
         for i in idx:
             shown, gold = shown_names(i, epoch)
-            states.append(compile_row(compiler, rows[i], shown))
+            encs.append(encode(decider, rows[i], shown))
             golds.append(gold)
-            ks.append(len(shown))
-        logits = forward_states(model, collate, states, device)
+        z, ks = forward_logits(decider, encs, device)
         kmax = max(ks)
-        sel = torch.full((len(idx), kmax), -1e4, device=device)
-        for r, z in enumerate(logits):
-            sel[r, :ks[r]] = z
+        sel = z[:, :kmax]
         valid = torch.arange(kmax, device=device)[None, :] < torch.tensor(ks, device=device)[:, None]
         tgt = torch.zeros((len(idx), kmax), device=device)
         tgt[torch.arange(len(idx)), torch.tensor(golds)] = 1.0
         return sel, valid, tgt
 
-    def slot_loss(sel, valid, tgt):  # OneJev train.sft.slot_loss (as imj.train_d1)
+    def slot_loss(sel, valid, tgt):  # OneJev train.sft.slot_loss (as decision_vlm.train_d1 / decision_vlm.train_valen)
         sel = sel.masked_fill(~valid, -1e4)
         logp = torch.where(valid, torch.log_softmax(sel, dim=-1), torch.zeros_like(sel))
         ce = -(tgt * logp).sum(-1)
@@ -162,7 +192,7 @@ def main(argv=None) -> int:
         brier = ((probs - tgt) ** 2).sum(-1)
         return (ce + a.brier_weight * brier).mean(), ce.mean(), brier.mean(), probs
 
-    model.train()
+    backbone.train()
     step, t_start = 0, time.perf_counter()
     win = {"loss": 0.0, "ce": 0.0, "brier": 0.0, "acc": 0.0, "n": 0, "rows": 0}
     if device.type == "cuda":
@@ -205,9 +235,9 @@ def main(argv=None) -> int:
                       f"peak {rec['peak_gb']}GB eta {rec['eta_s'] / 60:.0f}min", flush=True)
                 win = {"loss": 0.0, "ce": 0.0, "brier": 0.0, "acc": 0.0, "n": 0, "rows": 0}
     peft_model.save_pretrained(str(out / "adapter"))
-    (out / "adapter" / "readout.json").write_text(json.dumps({"mask": model.full_attention_mask, "readout": "valen_mixer",
-                                                              "head_frozen": True, "revision": VALEN_REVISION}))
-    print(f"TRAIN_VALEN_OK {step} steps in {(time.perf_counter() - t_start) / 60:.1f} min", flush=True)
+    (out / "adapter" / "readout.json").write_text(json.dumps({"readout": "pplx_linear", "readout_frozen": True,
+                                                              "layout": "separate", "revision": PPLX_REVISION}))
+    print(f"TRAIN_PPLX_OK {step} steps in {(time.perf_counter() - t_start) / 60:.1f} min", flush=True)
     return 0
 
 

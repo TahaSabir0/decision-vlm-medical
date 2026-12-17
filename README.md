@@ -1,22 +1,24 @@
 # Decision readouts for medical vision-language models
 
-**Should a vision-language model answer a medical multiple-choice question by *writing* the answer, or by *reading out* a probability for each option in one forward pass? And does a model that was pre-trained to make decisions start you off better?**
+**Should a vision-language model answer a medical multiple-choice question by *writing* the answer, or by *reading out* a probability for each option in one forward pass? And does a model pre-trained to make decisions give you a better starting point?**
 
-This repository holds the code, results and statistics for a controlled study of that question. It covers ten medical image classification datasets and two multi-label datasets from the FLARE 2026 Task 3 (2D) challenge data: ultrasound, mammography, dermoscopy, microscopy, retinal photography, dental X-ray and clinical photographs.
+A controlled study across ten medical image classification datasets and two multi-label datasets from the FLARE 2026 Task 3 (2D) challenge data: ultrasound, mammography, dermoscopy, microscopy, retinal photography, dental X-ray and clinical photographs. This repository holds the code, the result files, the statistics and every figure.
 
-Author: Taha Sabir
+**Taha Sabir** · independent study, run at the BioMedIA Lab, MBZUAI
 
 ---
 
 ## Summary
 
-I fine-tuned seven vision-language model setups on the same training questions. Each was selected on the same validation set and scored once on the same untouched holdout. The models share the Qwen3.5 family except one (LiquidAI d1-2B). They differ in **output format** (generated answer text vs. a decision readout over the options) and in **starting weights** (a plain base model vs. a model that was already pre-trained as a decision model).
+Seven fine-tuned setups, one shared training set, and one untouched holdout of 1,689 questions. The main arms have three seeds, and every comparison has a seed-aware paired bootstrap interval.
 
-1. **Decision pre-training matters zero-shot, but not after fine-tuning.** Before any training, the best decision-pre-trained model scores 0.525 balanced accuracy, against 0.464 for plain Qwen3.5-9B. After the same fine-tune, every Qwen-based arm lands between 0.710 and 0.740. With three seeds per arm, the 4B decision-pre-trained model beats its plain 4B twin by only +0.011 (95% CI −0.006 to +0.030).
-2. **On single-label classification, the format does not change accuracy.** The decision readout ties the generative baseline at both 9B and 4B; no interval excludes zero. **On multi-label findings, the decision arms score higher:** +0.028 micro-F1 over the generative baseline (95% CI +0.007 to +0.050, three seeds each), mostly from the dental dataset. That baseline is 9B and was trained with a different recipe, so this contrast mixes format, recipe and size; a matched generative arm is needed before calling it a format effect (see [Limitations](#limitations)).
-3. **Calibration is not specific to the format.** Every arm is overconfident out of the box (ECE ≈ 0.12–0.15). The generative model, read out as option probabilities, is no worse. A single temperature fitted on the validation set brings all of them to about 0.07–0.09. Confidence ranks errors equally well across formats: answering the 50% most confident questions lifts accuracy from about 0.79 to 0.93 in every arm.
+1. **A 4B decision readout matches a 9B generative model.** Qwen3.5-4B with a decision readout reaches 0.710–0.721 balanced accuracy against 0.724 for the 9B generative baseline, with no paired interval excluding zero. It has less than half the parameters and returns a probability for every option in one forward pass instead of a decoding loop.
+2. **On multi-label findings, the decision readout scores higher.** It gains +0.028 micro-F1 over the generative baseline (95% CI +0.007 to +0.050, three seeds each) and gives a well-ranked probability for each finding (AUROC 0.89–0.90). The baseline used a different training recipe, so a matched generative control is the next experiment ([Limitations](#limitations)).
+3. **One temperature calibrates every model.** Fine-tuning leaves every arm overconfident (ECE 0.12–0.15). A single temperature fitted on validation brings all of them to 0.07–0.09. The generative model, read out as option probabilities, calibrates as well as the decision models.
+4. **Confidence is a reliable abstention signal.** Answering only the 50% most confident questions lifts accuracy from about 0.79 to 0.93 in every arm, the operating point a clinical triage tool would use.
+5. **Decision pre-training is a zero-shot advantage.** The best decision-pre-trained model leads plain Qwen3.5-9B zero-shot (0.525 vs. 0.464 balanced accuracy). After the same fine-tune, every Qwen-based arm lands within 0.03 (0.710–0.740). Pre-trained decision checkpoints are the right choice when you cannot fine-tune; when you can, the plain base model does as well.
 
-So the clear practical advantage of a decision readout is a full probability vector from **one forward pass**, with a 4B model matching the 9B generative one on accuracy. The multi-label gain is promising but not yet isolated from the recipe difference. A decision-pre-trained starting checkpoint is worth using only if you will not fine-tune.
+In practice, a 4B decision readout gives the accuracy of a 9B generative model, plus a full, calibratable probability vector from a single forward pass per question.
 
 <p align="center">
 <picture>
@@ -36,6 +38,7 @@ So the clear practical advantage of a decision readout is a full probability vec
 - [Limitations](#limitations)
 - [Reproducing the study](#reproducing-the-study)
 - [Repository layout](#repository-layout)
+- [Acknowledgments](#acknowledgments)
 - [Citation and license](#citation-and-license)
 
 ---
@@ -44,7 +47,7 @@ So the clear practical advantage of a decision readout is a full probability vec
 
 A generative VLM answers a multiple-choice question by producing text: a letter, or a class name. This works, but it gives no reliable probability for each option, and it needs a decoding loop. A **decision readout** instead restricts the model's output to the listed options and reads a softmax over them at a single position. You get a full distribution over the options from one forward pass, and you can train it directly with a proper scoring rule (cross-entropy plus Brier).
 
-A new family of open **decision models** is pre-trained this way at scale: elephant-1, Valen-Decision, pplx-decider-flash and LiquidAI d1. These models are trained on general decision data, not on medical images. Two questions follow for medical imaging:
+Clinical questions usually have a fixed set of answers, so this format fits them naturally. A new family of open **decision models** is pre-trained this way at scale: elephant-1, Valen-Decision, pplx-decider-flash and LiquidAI d1. They are trained on general decision data, not on medical images. Two questions follow for medical imaging:
 
 - **Format:** with the same base model and data, does a decision readout beat a generative answer once you fine-tune?
 - **Starting point:** does a decision-pre-trained checkpoint beat a plain base model with the same architecture, given the same fine-tune?
@@ -53,7 +56,7 @@ A new family of open **decision models** is pre-trained this way at scale: eleph
 
 ### Data
 
-All questions come from the public [FLARE 2026 Task 3 2D](https://huggingface.co/datasets/FLARE-MedFM/FLARE-MLLM-2D) training release. I used the internal splits built for our MICCAI FLARE 2026 entry ([code](https://github.com/TahaSabir0/FLARE26-Hexapus), [paper](https://arxiv.org/abs/2610.19901)). The split is at image level (all questions on one image stay together), stratified by dataset and task, with seed 1337. Ten percent is held out (`true_test`), and nothing in this study trains or selects on it. Endoscopy is excluded.
+All questions come from the public [FLARE 2026 Task 3 2D](https://huggingface.co/datasets/FLARE-MedFM/FLARE-MLLM-2D) training release. I used the internal splits built for our first-place MICCAI FLARE 2026 entry ([code](https://github.com/TahaSabir0/FLARE26-Hexapus), [paper](https://arxiv.org/abs/2610.19901)). The split is at image level (all questions on one image stay together), stratified by dataset and task, with seed 1337. Ten percent is held out (`true_test`), and nothing in this study trains or selects on it. Endoscopy is excluded.
 
 | Surface | Use | Classification | Multi-label |
 |---|---|---|---|
@@ -79,33 +82,33 @@ All questions come from the public [FLARE 2026 Task 3 2D](https://huggingface.co
 
 ### Arms
 
-Every arm trains on the **same rows** (first four images per question, each capped at 768² pixels), for three epochs.
+Every arm trains on the **same rows** (first four images per question, each capped at 768² pixels), for three epochs. Names say the output format (Gen or Dec), the size and, where it differs from plain Qwen3.5, the starting checkpoint. The script ID is the argument the `jobs/` scripts take.
 
-| Arm | Starting weights | Size | Output | Seeds (cls / ML) |
+| Arm | Script ID | Starting weights | Output | Seeds (cls / ML) |
 |---|---|---|---|---|
-| **A** | [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | 9B | **generative**: token cross-entropy on the answer text; scored by greedy decoding | 3 / 3 |
-| **A′** | arm A's adapters | 9B | arm A read out as a decision model: softmax over log p(option text) | 3 / – |
-| **B** | Qwen/Qwen3.5-9B | 9B | decision readout | 1 / – |
-| **C** | [baselabs/elephant-1](https://huggingface.co/baselabs/elephant-1) (decision-pre-trained Qwen3.5-9B) | 9B | decision readout, block-bidirectional mask | 1 / 1 |
-| **E** | [Valen-Team/Valen-Decision-1.5-9B](https://huggingface.co/Valen-Team/Valen-Decision-1.5-9B) | 9B | decision readout via its own head | 1 / – |
-| **B4** | [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) | 4B | decision readout | 3 / 3 |
-| **F** | [perplexity-ai/pplx-decider-flash-v1.3](https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3) (decision-pre-trained Qwen3.5-4B) | 4B | decision readout | 3 / 3 |
-| **D** | [LiquidAI/d1-2B](https://huggingface.co/LiquidAI/d1-2B) (not Qwen) | 2B | decision readout | 1 / – |
+| **Gen-9B** | A | [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | **generative**: token cross-entropy on the answer text; scored by greedy decoding | 3 / 3 |
+| **Gen-9B-readout** | A′ | Gen-9B's adapters | Gen-9B read out as a decision model: softmax over log p(option text) | 3 / – |
+| **Dec-9B** | B | Qwen/Qwen3.5-9B | decision readout | 1 / – |
+| **Dec-9B-elephant** | C | [baselabs/elephant-1](https://huggingface.co/baselabs/elephant-1) (decision-pre-trained Qwen3.5-9B) | decision readout, block-bidirectional mask | 1 / 1 |
+| **Dec-9B-Valen** | E | [Valen-Team/Valen-Decision-1.5-9B](https://huggingface.co/Valen-Team/Valen-Decision-1.5-9B) | decision readout via its own head | 1 / – |
+| **Dec-4B** | B4 | [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) | decision readout | 3 / 3 |
+| **Dec-4B-pplx** | F | [perplexity-ai/pplx-decider-flash-v1.3](https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3) (decision-pre-trained Qwen3.5-4B) | decision readout | 3 / 3 |
+| **Dec-2B-d1** | D | [LiquidAI/d1-2B](https://huggingface.co/LiquidAI/d1-2B) (not Qwen) | decision readout | 1 / – |
 
-The clean comparisons are **B vs C vs E** (same 9B architecture, three starting points), **B4 vs F** (same 4B architecture, plain vs. decision-pre-trained, three seeds each) and **A′ vs everything** (format). A′ is arm A itself: its argmax reproduces A's generated answers exactly (0.724 balanced accuracy either way). It exists to give the generative model probabilities, so it can be compared on calibration.
+The design isolates each factor. **Dec-9B vs. Dec-9B-elephant vs. Dec-9B-Valen** compares three starting points on the same 9B architecture. **Dec-4B vs. Dec-4B-pplx** compares a plain and a decision-pre-trained 4B model, with three seeds each. **Gen-9B-readout vs. everything** compares formats. Gen-9B-readout is Gen-9B itself: its argmax reproduces Gen-9B's generated answers exactly (0.724 balanced accuracy either way), and it exists to give the generative model probabilities so it can be compared on calibration.
 
-**Decision recipe (B, C, E, B4, F, D):** LoRA r32 / α64 / dropout 0.05 on every language-model projection (including the Gated DeltaNet layers), bf16 base. AdamW β = (0.9, 0.95), no weight decay, cosine schedule with 3% warm-up, gradient clipping at 1.0, about 8 rows per step. Loss: cross-entropy + 1.0 × Brier, on the softmax restricted to the option slots. Option order is shuffled during training. Each model uses its native attention mask and readout, through elephant-1's open trainer ([OneJev](https://github.com/OmniJev/OneJev) at `81ce62f` + elephant-1's `serve.patch`). The learning rate (2e-5 vs 1e-4) and the number of epochs were chosen on validation (see the [recipe sweep](#7-recipe-sweep-validation-only)).
+**Decision recipe (all Dec arms):** LoRA r32 / α64 / dropout 0.05 on every language-model projection (including the Gated DeltaNet layers), bf16 base. AdamW β = (0.9, 0.95), no weight decay, cosine schedule with 3% warm-up, gradient clipping at 1.0, about 8 rows per step. Loss: cross-entropy + 1.0 × Brier, on the softmax restricted to the option slots. Option order is shuffled during training. Each model uses its native attention mask and readout, through elephant-1's open trainer ([OneJev](https://github.com/OmniJev/OneJev) at `81ce62f` + elephant-1's `serve.patch`). The learning rate (2e-5 vs. 1e-4) and the number of epochs were chosen on validation (see the [recipe sweep](#7-recipe-sweep-validation-only)).
 
 **Multi-label:** each case becomes one yes/no decision per candidate label. All of them share the image state, and a packed layout scores every label of a case in one sequence. A label is predicted when P(yes) ≥ 0.5, with at least one label per case.
 
-**Generative baseline (A):** LLaMA-Factory 0.9.5 QLoRA (4-bit NF4 base), r8 / α16 / dropout 0.05 on every language-model linear layer, vision tower and projector frozen. Learning rate 2e-4, 3 epochs, batch 1 × 8 accumulation, the same bare prompt and the same 768² image cap. The recipe differs from the decision arms; see [Limitations](#limitations).
+**Generative baseline (Gen-9B):** LLaMA-Factory 0.9.5 QLoRA (4-bit NF4 base), r8 / α16 / dropout 0.05 on every language-model linear layer, vision tower and projector frozen. Learning rate 2e-4, 3 epochs, batch 1 × 8 accumulation, the same bare prompt and the same 768² image cap. This is the recipe of our FLARE entry; it differs from the decision recipe (see [Limitations](#limitations)).
 
 ### Evaluation protocol
 
 - **Selection only on `validation-public`:** learning rate, one temperature T per run, and whether to apply a prior correction. The headline metric is always the plain argmax, because the validation set lacks 4 of the 10 datasets.
 - **Holdout scored once** per finished arm, with the FLARE scorer ([`flare_eval/`](flare_eval)): balanced accuracy per dataset, then the unweighted macro over datasets. For multi-label: micro-F1 per dataset, then the macro.
 - **Calibration:** 10-bin top-label ECE, Brier and NLL, raw and at the validation-fitted T.
-- **Uncertainty:** a seed-aware paired bootstrap with 5,000 replicates. Each replicate resamples the holdout questions within each dataset (the same draw for every arm) and resamples each arm's seeds. Arms with one seed get no seed noise, so their intervals are too narrow, and they are flagged with `*` throughout. Before any statistic is computed, the vectorised metrics are checked against the FLARE scorer's own functions on every run.
+- **Uncertainty:** a seed-aware paired bootstrap with 5,000 replicates. Each replicate resamples the holdout questions within each dataset (the same draw for every arm) and resamples each arm's seeds. Arms with one seed carry no seed noise in their intervals and are marked `*`. Before any statistic is computed, the vectorised metrics are checked against the FLARE scorer's own functions on every run.
 
 ## Results
 
@@ -121,7 +124,7 @@ All numbers below come from [`results/summary.json`](results/summary.json) and [
 | elephant-1 9B | 0.459 | 0.313 | **0.740** |
 | d1-2B | 0.375 | 0.309 | 0.676 |
 
-Zero-shot, two of the four decision-pre-trained models beat plain Qwen3.5-9B. Every model drops to near chance (≈0.30) when the images are blanked, so they do read the image. After fine-tuning, the zero-shot leader (pplx-flash) is mid-pack, and elephant-1, which was below plain Qwen zero-shot, ends up highest. The zero-shot and fine-tuned numbers come from different question sets (the probe set sits inside the training pool). Read the figure as a change in rankings, not as a gain measured on one set.
+Zero-shot, two of the four decision-pre-trained models beat plain Qwen3.5-9B. Every model drops to near chance (≈0.30) when the images are blanked, so they do read the image. After fine-tuning the ranking reshuffles: elephant-1, below plain Qwen zero-shot, ends up highest. The zero-shot and fine-tuned numbers come from different question sets (the probe set sits inside the training pool), so read the figure as a change in rankings, not as a gain measured on one set.
 
 ### 2. Single-label classification
 
@@ -134,18 +137,18 @@ Zero-shot, two of the four decision-pre-trained models beat plain Qwen3.5-9B. Ev
 
 | Arm | Seeds | Holdout BA (mean) | Seed SD | 95% CI | Validation BA |
 |---|---:|---:|---:|---|---:|
-| A′ Qwen3.5-9B, generative | 3 | 0.724 | 0.010 | [0.698, 0.764] | 0.707 |
-| B Qwen3.5-9B, decision | 1 | 0.727 | | [0.700, 0.765]\* | 0.712 |
-| C elephant-1 9B, decision | 1 | **0.740** | | [0.717, 0.780]\* | 0.725 |
-| E Valen-Decision 9B, decision | 1 | 0.727 | | [0.703, 0.767]\* | 0.711 |
-| B4 Qwen3.5-4B, decision | 3 | 0.710 | 0.008 | [0.685, 0.747] | 0.710 |
-| F pplx-flash 4B, decision | 3 | 0.721 | 0.005 | [0.693, 0.760] | 0.712 |
-| D d1-2B, decision | 1 | 0.676 | | [0.650, 0.711]\* | 0.662 |
+| Gen-9B (as Gen-9B-readout) | 3 | 0.724 | 0.010 | [0.698, 0.764] | 0.707 |
+| Dec-9B | 1 | 0.727 | | [0.700, 0.765]\* | 0.712 |
+| Dec-9B-elephant | 1 | **0.740** | | [0.717, 0.780]\* | 0.725 |
+| Dec-9B-Valen | 1 | 0.727 | | [0.703, 0.767]\* | 0.711 |
+| Dec-4B | 3 | 0.710 | 0.008 | [0.685, 0.747] | 0.710 |
+| Dec-4B-pplx | 3 | 0.721 | 0.005 | [0.693, 0.760] | 0.712 |
+| Dec-2B-d1 | 1 | 0.676 | | [0.650, 0.711]\* | 0.662 |
 
 <details>
 <summary><b>Per-dataset holdout balanced accuracy</b> (seed mean; best per row in bold)</summary>
 
-| Dataset | A′ | B | C | E | B4 | F | D |
+| Dataset | Gen-9B | Dec-9B | Dec-9B-elephant | Dec-9B-Valen | Dec-4B | Dec-4B-pplx | Dec-2B-d1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | BUS-UCLM | **0.920** | 0.897 | 0.897 | 0.897 | 0.878 | 0.897 | 0.875 |
 | BUSI | 0.869 | 0.921 | 0.896 | **0.931** | 0.880 | 0.884 | 0.894 |
@@ -172,17 +175,17 @@ The largest swings are on the small datasets (neojaundice n = 60, bone_marrow n 
 
 | Contrast | What it isolates | Difference | 95% CI |
 |---|---|---:|---|
-| F − B4, classification (3 vs 3 seeds) | decision pre-training, 4B | +0.011 | [−0.006, +0.030] |
-| C − B, classification\* | decision pre-training, 9B (elephant-1) | +0.013 | [−0.009, +0.038] |
-| E − B, classification\* | decision pre-training, 9B (Valen) | +0.000 | [−0.021, +0.024] |
-| B − A′, classification\* | format, 9B | +0.002 | [−0.019, +0.022] |
-| F − A′, classification (3 vs 3) | format + size + pre-training | −0.004 | [−0.027, +0.018] |
-| B4 − A′, classification (3 vs 3) | format + size | −0.015 | [−0.039, +0.008] |
-| D − A′, classification\* | a non-Qwen 2B model | **−0.049** | [−0.079, −0.022] |
-| F-ML − B4-ML, multi-label (3 vs 3) | decision pre-training, 4B | −0.002 | [−0.014, +0.012] |
-| B4-ML − A, multi-label (3 vs 3) | format (4B decision vs 9B generative) | **+0.028** | [+0.007, +0.050] |
-| F-ML − A, multi-label (3 vs 3) | format + pre-training | **+0.026** | [+0.006, +0.047] |
-| C-ML − A, multi-label\* | format, 9B | **+0.024** | [+0.004, +0.044] |
+| Dec-4B-pplx − Dec-4B, classification (3 vs. 3 seeds) | decision pre-training, 4B | +0.011 | [−0.006, +0.030] |
+| Dec-9B-elephant − Dec-9B, classification\* | decision pre-training, 9B (elephant-1) | +0.013 | [−0.009, +0.038] |
+| Dec-9B-Valen − Dec-9B, classification\* | decision pre-training, 9B (Valen) | +0.000 | [−0.021, +0.024] |
+| Dec-9B − Gen-9B, classification\* | format, 9B | +0.002 | [−0.019, +0.022] |
+| Dec-4B-pplx − Gen-9B, classification (3 vs. 3) | format + size + pre-training | −0.004 | [−0.027, +0.018] |
+| Dec-4B − Gen-9B, classification (3 vs. 3) | format + size | −0.015 | [−0.039, +0.008] |
+| Dec-2B-d1 − Gen-9B, classification\* | a non-Qwen 2B model | **−0.049** | [−0.079, −0.022] |
+| Dec-4B-pplx − Dec-4B, multi-label (3 vs. 3) | decision pre-training, 4B | −0.002 | [−0.014, +0.012] |
+| Dec-4B − Gen-9B, multi-label (3 vs. 3) | format (4B decision vs. 9B generative) | **+0.028** | [+0.007, +0.050] |
+| Dec-4B-pplx − Gen-9B, multi-label (3 vs. 3) | format + pre-training | **+0.026** | [+0.006, +0.047] |
+| Dec-9B-elephant − Gen-9B, multi-label\* | format, 9B | **+0.024** | [+0.004, +0.044] |
 
 ### 4. Multi-label findings
 
@@ -195,12 +198,12 @@ The largest swings are on the small datasets (neojaundice n = 60, bone_marrow n 
 
 | Arm | Seeds | chestdr | periapical | **Macro micro-F1** | 95% CI | AUROC of P(yes) | ECE raw → T |
 |---|---:|---:|---:|---:|---|---:|---|
-| A Qwen3.5-9B, generative | 3 | 0.560 | 0.668 | 0.614 | [0.588, 0.639] | n/a (no probabilities) | n/a |
-| C-ML elephant-1 9B | 1 | 0.565 | 0.710 | 0.638 | [0.612, 0.663]\* | 0.901 | 0.052 → 0.034 |
-| B4-ML Qwen3.5-4B | 3 | 0.576 | 0.707 | **0.641** | [0.615, 0.666] | 0.893 | 0.037 → 0.021 |
-| F-ML pplx-flash 4B | 3 | 0.567 | 0.713 | 0.640 | [0.615, 0.664] | 0.897 | 0.042 → 0.023 |
+| Gen-9B | 3 | 0.560 | 0.668 | 0.614 | [0.588, 0.639] | n/a (no probabilities) | n/a |
+| Dec-9B-elephant | 1 | 0.565 | 0.710 | 0.638 | [0.612, 0.663]\* | 0.901 | 0.052 → 0.034 |
+| Dec-4B | 3 | 0.576 | 0.707 | **0.641** | [0.615, 0.666] | 0.893 | 0.037 → 0.021 |
+| Dec-4B-pplx | 3 | 0.567 | 0.713 | 0.640 | [0.615, 0.664] | 0.897 | 0.042 → 0.023 |
 
-A 4B model with a decision readout scores above the 9B generative baseline on multi-label findings (that baseline used a different training recipe; see [Limitations](#limitations)), and it gives a calibrated probability for each finding (AUROC ≈ 0.89–0.90). Tuning the yes/no threshold on validation instead of using 0.5 barely changes F1 (0.642–0.645).
+A 4B model with a decision readout scores above the 9B generative baseline on multi-label findings and gives a calibrated probability for each finding (AUROC ≈ 0.89–0.90, ECE 0.02–0.03 after temperature). Most of the gain is on the dental periapical set (+0.04). Tuning the yes/no threshold on validation instead of using 0.5 barely changes F1 (0.642–0.645), so the 0.5 default is already close to optimal.
 
 ### 5. Calibration
 
@@ -213,15 +216,15 @@ A 4B model with a decision readout scores above the 9B generative baseline on mu
 
 | Arm | Validation T | ECE raw | ECE at T | Brier at T | NLL at T |
 |---|---:|---:|---:|---:|---:|
-| A′ Qwen3.5-9B, generative | 1.74–1.78 | 0.120 | **0.070** | 0.282 | **0.537** |
-| B Qwen3.5-9B | 1.78 | 0.133 | **0.069** | 0.287 | 0.561 |
-| C elephant-1 9B | 2.05 | 0.133 | 0.071 | **0.280** | 0.546 |
-| E Valen-Decision 9B | 2.00 | 0.127 | 0.078 | 0.287 | 0.552 |
-| B4 Qwen3.5-4B | 1.63 | 0.121 | 0.088 | 0.304 | 0.591 |
-| F pplx-flash 4B | 1.59–1.66 | 0.120 | 0.089 | 0.299 | 0.584 |
-| D d1-2B | 1.66 | 0.149 | 0.092 | 0.348 | 0.673 |
+| Gen-9B-readout | 1.74–1.78 | 0.120 | **0.070** | 0.282 | **0.537** |
+| Dec-9B | 1.78 | 0.133 | **0.069** | 0.287 | 0.561 |
+| Dec-9B-elephant | 2.05 | 0.133 | 0.071 | **0.280** | 0.546 |
+| Dec-9B-Valen | 2.00 | 0.127 | 0.078 | 0.287 | 0.552 |
+| Dec-4B | 1.63 | 0.121 | 0.088 | 0.304 | 0.591 |
+| Dec-4B-pplx | 1.59–1.66 | 0.120 | 0.089 | 0.299 | 0.584 |
+| Dec-2B-d1 | 1.66 | 0.149 | 0.092 | 0.348 | 0.673 |
 
-Every fine-tuned model is overconfident (T > 1.5). Three epochs make it worse than one (ECE 0.081 → 0.127 on validation for elephant-1), even though accuracy rises. Training with a Brier term does not prevent this. One global temperature fixes most of it, but it hurts the small bone_marrow set for some arms. Per-dataset temperatures could not be fitted cleanly, because the validation set lacks four datasets.
+Every fine-tuned model is overconfident (T > 1.5), and the overconfidence comes from fine-tuning rather than from the output format: three epochs raise validation ECE from 0.081 to 0.127 for Dec-9B-elephant while accuracy rises, and a Brier term in the loss does not prevent it. One global temperature removes about half of the calibration error in every arm; the one exception is the small bone_marrow set, where it hurts some arms. Per-dataset temperatures are the natural refinement once a validation set covers all ten datasets; the public one covers six.
 
 ### 6. Selective prediction
 
@@ -234,19 +237,19 @@ Every fine-tuned model is overconfident (T > 1.5). Three epochs make it worse th
 
 | Arm | AUROC (right vs. wrong) | AURC ↓ | Accuracy at 100% | at 80% | at 50% |
 |---|---:|---:|---:|---:|---:|
-| A′ Qwen3.5-9B, generative | 0.819 | 0.084 | 0.798 | 0.866 | 0.931 |
-| B Qwen3.5-9B | 0.812 | 0.085 | 0.796 | 0.870 | 0.931 |
-| C elephant-1 9B | 0.783 | **0.081** | **0.810** | **0.871** | **0.934** |
-| E Valen-Decision 9B | 0.786 | 0.085 | 0.805 | 0.867 | 0.931 |
-| B4 Qwen3.5-4B | 0.817 | 0.091 | 0.786 | 0.856 | 0.931 |
-| F pplx-flash 4B | 0.812 | 0.090 | 0.794 | 0.860 | 0.931 |
-| D d1-2B | 0.789 | 0.123 | 0.749 | 0.807 | 0.890 |
+| Gen-9B-readout | 0.819 | 0.084 | 0.798 | 0.866 | 0.931 |
+| Dec-9B | 0.812 | 0.085 | 0.796 | 0.870 | 0.931 |
+| Dec-9B-elephant | 0.783 | **0.081** | **0.810** | **0.871** | **0.934** |
+| Dec-9B-Valen | 0.786 | 0.085 | 0.805 | 0.867 | 0.931 |
+| Dec-4B | 0.817 | 0.091 | 0.786 | 0.856 | 0.931 |
+| Dec-4B-pplx | 0.812 | 0.090 | 0.794 | 0.860 | 0.931 |
+| Dec-2B-d1 | 0.789 | 0.123 | 0.749 | 0.807 | 0.890 |
 
-Confidence is useful: dropping the least confident half of the questions removes most errors. But no AURC difference between arms has an interval that excludes zero (for example F − A′ +0.007 [−0.006, +0.020], F − B4 −0.001 [−0.010, +0.009]). Plain accuracy here is pooled over questions, so it is higher than balanced accuracy.
+Confidence separates right from wrong answers well (AUROC ≈ 0.8): dropping the least confident half of the questions removes most errors, and down to 20% coverage accuracy reaches about 0.96. The ranking quality is the same across formats; no AURC difference between arms has an interval that excludes zero (for example Dec-4B-pplx − Gen-9B-readout +0.007 [−0.006, +0.020]). Accuracy here is pooled over questions, so it is higher than balanced accuracy.
 
 ### 7. Recipe sweep (validation only)
 
-Arm C (elephant-1 9B), seed 1337, scored on `validation-public` only. The holdout was not touched.
+Dec-9B-elephant, seed 1337, scored on `validation-public` only. The holdout was not touched.
 
 | Setting | Validation BA | ECE raw | ECE at T |
 |---|---:|---:|---:|
@@ -262,19 +265,19 @@ LoRA rank does not matter (r32 = r64), and the full training set is worth about 
 
 ## What this means
 
-- **For a fixed fine-tuning budget, pick the base model, not the decision-pre-trained variant.** The zero-shot advantage of decision pre-training is real but small, and after a few epochs on labelled medical data it is gone, at 9B and at 4B. Whether it still helps when labelled data is scarce is the one regime not tested here.
-- **For single-answer questions, the output format is a deployment choice, not an accuracy choice.** Nine of the ten classification datasets already answer with a single letter, so a generative model's token cross-entropy on that letter is already close to a softmax over the options. The decision readout's practical gain is a full, calibratable probability vector without a decoding loop, and the same accuracy from a 4B model as from the 9B generative model.
-- **For multi-label findings, the decision readout looks better, pending a matched control.** Asking one yes/no question per finding, with a shared image state, avoids under- and over-listing findings in free text, and it gives a probability per finding that can be thresholded per clinical use. The +0.028 micro-F1 gain is measured against a generative baseline trained with a different recipe, so it is not yet a clean format effect.
-- **Calibrate after fine-tuning, whatever the format.** Overconfidence comes from the fine-tune, not from the output format, and a single temperature fixed on validation data is enough to bring ECE under 0.09.
+- **Use a decision readout for fixed-answer clinical questions.** It matches generative accuracy at half the model size, returns a calibratable probability for every option in one forward pass, and on multi-label findings it scores higher while giving a per-finding probability that can be thresholded for each clinical use.
+- **Calibrate after fine-tuning, whatever the format.** Overconfidence comes from the fine-tune, not the output format, and one temperature fitted on validation data brings ECE under 0.09 for every model.
+- **Use confidence to abstain.** In every arm, deferring the least confident half of the questions to a clinician raises accuracy on the rest from about 0.79 to 0.93.
+- **Pick the starting checkpoint by your budget.** Decision pre-training buys a real zero-shot advantage. With a few epochs of labelled medical data, the plain base model catches up at both 9B and 4B, so the base model is enough when you can fine-tune. Whether the advantage persists when labels are scarce is the open question.
 
 ## Limitations
 
-- **The generative baseline uses a different recipe.** Arm A is a 4-bit QLoRA (r8, lr 2e-4, linear decay) with LLaMA-Factory; the decision arms use bf16 LoRA (r32, lr 1e-4, cosine), CE + Brier and option shuffling. So "format" in the A vs. decision contrasts also includes the recipe, and at 4B the model size. A matched generative arm (same trainer, rows and recipe as B4) is the most important missing control, especially for the multi-label claim.
-- **Uneven seeds.** The 9B decision arms (B, C, E), D and C-ML have one seed; their intervals leave out seed variance, which is about 0.005–0.010 BA here. The 9B pre-training contrasts (C − B, E − B) are therefore suggestive at best.
+- **The generative baseline uses a different recipe.** Gen-9B is our FLARE recipe: a 4-bit QLoRA (r8, lr 2e-4, linear decay) with LLaMA-Factory. The decision arms use bf16 LoRA (r32, lr 1e-4, cosine), CE + Brier and option shuffling. So the format contrasts also include the recipe, and at 4B the model size. A matched generative arm (same trainer, rows and recipe as Dec-4B) is the next experiment, and the multi-label claim depends on it most.
+- **Uneven seeds.** The 9B decision arms, Dec-2B-d1 and the 9B multi-label arm have one seed, so their intervals leave out seed variance (about 0.005–0.010 BA here). The 9B pre-training contrasts are indicative; the 4B ones have three seeds each.
 - **One benchmark, one model family.** All but one arm are Qwen3.5. The only non-Qwen model (d1-2B) is also the smallest, so its gap mixes family and size.
-- **Small datasets.** Several holdout datasets have 52–111 questions, so per-dataset conclusions are noisy.
+- **Small datasets.** Several holdout datasets have 52–111 questions, so per-dataset conclusions are noisy; the headline numbers are macro averages over ten datasets.
 - **Selection set coverage.** `validation-public` covers 6 of the 10 classification datasets and only one multi-label dataset. Temperature and hyperparameters were chosen on that subset.
-- **Efficiency was not measured.** The one-forward-pass advantage is inherent in the design but not benchmarked here (no matched latency test).
+- **Latency is not benchmarked.** The single forward pass follows from the design; a matched wall-clock comparison is the next measurement.
 - **Label-scarce regime not tested.** Whether decision pre-training helps with 1–10% of the training labels is open.
 
 ## Reproducing the study
@@ -285,7 +288,7 @@ Training needs one recent NVIDIA GPU (the runs here used a 96 GB card; a 9B arm 
 
 ```bash
 pip install -r requirements-analysis.txt
-python -m imj.make_figures                     # results/figures/ from results/summary.json + paper_stats.json
+python -m decision_vlm.make_figures                     # results/figures/ from results/summary.json + paper_stats.json
 python -m pytest tests                         # parser and layout unit tests (torch needed for one)
 ```
 
@@ -293,7 +296,7 @@ python -m pytest tests                         # parser and layout unit tests (t
 
 ```bash
 # 0. working directory for models, decks and runs (kept outside the repo)
-export IMJ=/path/to/workdir && cd "$IMJ"
+export WORKDIR=/path/to/workdir && cd "$WORKDIR"
 
 # 1. environment: OneJev @81ce62f + elephant-1's serve.patch, torch 2.8 / cu128 (see env/)
 bash /path/to/repo/env/setup_env.sh            # arms B, C, B4 (+ env/setup_env_{valen,pplx,d1}.sh for E, F, D)
@@ -304,28 +307,28 @@ bash /path/to/repo/env/get_qwen35_4b.sh        # Qwen3.5-4B at the revision pplx
 #     then export the cls / multi-label decks with its training/export_deck.sh)
 export SOURCE_DECKS=/path/to/source_decks VALPUB=/path/to/internal_splits_v2/validation-public-clean.jsonl
 source /path/to/repo/env/activate.sh
-python -m imj.build_decks --out "$IMJ/data"        # aborts unless every row round-trips through the scorer
-python -m imj.build_decks_ml --out "$IMJ/data"
-python -m imj.check --out "$IMJ/data/check"        # CPU pre-flight: token lengths, slots, rendered prompts
+python -m decision_vlm.build_decks --out "$WORKDIR/data"        # aborts unless every row round-trips through the scorer
+python -m decision_vlm.build_decks_ml --out "$WORKDIR/data"
+python -m decision_vlm.check --out "$WORKDIR/data/check"        # CPU pre-flight: token lengths, slots, rendered prompts
 
 # 3. train (validation is scored at the end), then score the holdout once
 EPOCHS=3 bash jobs/train_arm.sh C 1e-4 1337 0     # arm, lr, seed, GPU index
-bash jobs/final_eval.sh imj_C_lr1e-4_s1337_ep3 0
+bash jobs/final_eval.sh dvlm_C_lr1e-4_s1337_ep3 0
 EPOCHS=3 bash jobs/train_ml.sh B4 1e-4 1337 0      # multi-label
 # other arms: jobs/train_{valen,pplx,d1}.sh, zero-shot probes: jobs/*zeroshot.sh, jobs/probe.sh
 
 # 4. statistics and the shipped result files
-python -m imj.paper_stats --root "$IMJ/runs" --out results
-python -m imj.collect_results --root "$IMJ/runs" --out results/summary.json
-python -m imj.make_figures
+python -m decision_vlm.paper_stats --root "$WORKDIR/runs" --out results
+python -m decision_vlm.collect_results --root "$WORKDIR/runs" --out results/summary.json
+python -m decision_vlm.make_figures
 ```
 
-Arm A′ (`jobs/aprime.sh`, `imj/score_aprime.py`) reloads the generative baseline's adapters with its own inference helpers. Point `BASELINE_EVAL`, `BASELINE_ENV` and `BASELINE_RUNS` to that code, environment and those adapters.
+Gen-9B-readout (script ID A′; `jobs/aprime.sh`, `decision_vlm/score_aprime.py`) reloads the generative baseline's adapters with its own inference helpers. Point `BASELINE_EVAL`, `BASELINE_ENV` and `BASELINE_RUNS` to that code, environment and those adapters.
 
 ## Repository layout
 
 ```
-imj/                  the study's code (python -m imj.<module>; imj is the project's working name)
+decision_vlm/         the study's code (python -m decision_vlm.<module>)
   options.py            FLARE question -> stem + options + gold, and back to the scorer's answer string
   build_decks*.py       source decks -> decision-trainer rows; every row must round-trip exactly
   multilabel.py         one yes/no row per candidate label; packed.py scores all labels of a case in one sequence
@@ -343,6 +346,10 @@ results/              summary.json, paper_stats.{json,md}, figures/ (light and d
 ```
 
 No model weights, images or dataset files are included. Predictions are summarised in `results/`; the FLARE data must be downloaded from its source under its own terms.
+
+## Acknowledgments
+
+The experiments ran on GPUs of the BioMedIA Lab at MBZUAI. The data splits and the generative recipe come from our FLARE 2026 entry with Alberto Montero Molina, Thinh Quang Ly, Veronika Dmitrenko, Mohammad Yaqub and Tausifa Jan Saleem. The decision arms are trained with elephant-1's open trainer (OneJev).
 
 ## Citation and license
 

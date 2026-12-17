@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Build the Valen-Decision-1.5-9B env (arm E) on the training machine. CPU + network only; no GPU is used.
 # Separate from env/ (OneJev pins an older transformers) and env-d1 (5.19): Valen's config records 5.14.1.
-#   bash env/setup_env_valen.sh            (from $IMJ, your working directory)
+#   bash env/setup_env_valen.sh            (from $WORKDIR, your working directory)
 set -euo pipefail
-IMJ=${IMJ:-$PWD}
-VALEN_REVISION=5a512117ebc0f2b69f311becfcf47cdef8abf568   # = imj/score_valen.py VALEN_REVISION
+WORKDIR=${WORKDIR:-$PWD}
+VALEN_REVISION=5a512117ebc0f2b69f311becfcf47cdef8abf568   # = decision_vlm/score_valen.py VALEN_REVISION
 source "${CONDA_SH:-$HOME/miniconda3/etc/profile.d/conda.sh}"
-cd "$IMJ"
+cd "$WORKDIR"
 mkdir -p models env_logs
 
-[ -x env-valen/bin/python ] || conda create -y -q -p "$IMJ/env-valen" -c conda-forge --override-channels python=3.11 pip
-conda activate "$IMJ/env-valen"
-export PIP_CACHE_DIR="$IMJ/.pip-cache" HF_HOME="$IMJ/.hf"
+[ -x env-valen/bin/python ] || conda create -y -q -p "$WORKDIR/env-valen" -c conda-forge --override-channels python=3.11 pip
+conda activate "$WORKDIR/env-valen"
+export PIP_CACHE_DIR="$WORKDIR/.pip-cache" HF_HOME="$WORKDIR/.hf"
 
 # torch for sm_120 (Blackwell), as env/ and env-d1; transformers at the version Valen's config records
 python -m pip install -q torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128

@@ -2,7 +2,7 @@
 
 Stratified by (dataset, gold option name) so every dataset and class keeps its share; at least one row per
 stratum; original row order kept. Same seed + fraction -> same rows, so every sweep run sees the same subset.
-  python -m imj.subset --deck data/train_cls.jsonl --frac 0.3 --seed 1337 --out data/train_cls_sub30.jsonl
+  python -m decision_vlm.subset --deck data/train_cls.jsonl --frac 0.3 --seed 1337 --out data/train_cls_sub30.jsonl
 """
 import argparse
 import collections

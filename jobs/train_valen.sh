@@ -11,9 +11,9 @@ EPOCHS=${EPOCHS:-3} GRAD_CKPT=${GRAD_CKPT:-1}
 HERE=$(cd "$(dirname "$0")" && pwd)
 source "$HERE/../env/activate_valen.sh"
 export CUDA_VISIBLE_DEVICES="$GPU"
-RUN=imj_E_lr${LR}_s${SEED}_ep${EPOCHS}
+RUN=dvlm_E_lr${LR}_s${SEED}_ep${EPOCHS}
 [ "$MAX_STEPS" = "0" ] || RUN=${RUN}_smoke${MAX_STEPS}
-OUT=$IMJ/runs/$RUN
+OUT=$WORKDIR/runs/$RUN
 [ ! -e "$OUT/adapter" ] || { echo "$OUT/adapter exists; refusing to overwrite"; exit 2; }
 mkdir -p "$OUT"
 git -C "$HERE/.." rev-parse HEAD > "$OUT/code_version.txt" 2>/dev/null || true
@@ -22,14 +22,14 @@ md5sum "$DATA"/train_cls.jsonl "$DATA"/valpub_cls.jsonl > "$OUT/deck_md5.txt"
 echo "run $RUN model $VALEN lr $LR epochs $EPOCHS seed $SEED grad_ckpt $GRAD_CKPT gpu $GPU host $(hostname) start $(date -Is)"
 
 # arm C's recipe (jobs/train_arm.sh), every value pinned
-python -m imj.train_valen \
+python -m decision_vlm.train_valen \
   --model "$VALEN" --train "$DATA/train_cls.jsonl" --out "$OUT" --device cuda:0 \
   --lr "$LR" --epochs "$EPOCHS" --warmup-frac 0.03 --weight-decay 0.0 --max-grad-norm 1.0 \
   --lora-r 32 --lora-alpha 64 --lora-dropout 0.05 --brier-weight 1.0 \
   --max-len 16384 --batch-tokens 16384 --max-rows 8 --accum-rows 8 \
   --seed "$SEED" --grad-ckpt "$GRAD_CKPT" --log-every 20 --max-steps "$MAX_STEPS"
 
-python -m imj.score_valen --model "$VALEN" --adapter "$OUT/adapter" \
+python -m decision_vlm.score_valen --model "$VALEN" --adapter "$OUT/adapter" \
   --deck valpub="$DATA/valpub_cls.jsonl" --out_dir "$OUT/preds" $( [ "$MAX_STEPS" = "0" ] || echo --limit 64 )
-python -m imj.metrics --preds_dir "$OUT/preds" --priors "$DATA/priors.json" --out "$OUT/metrics_valpub.json"
+python -m decision_vlm.metrics --preds_dir "$OUT/preds" --priors "$DATA/priors.json" --out "$OUT/metrics_valpub.json"
 echo "TRAIN_VALEN_DONE $RUN $(date -Is)"

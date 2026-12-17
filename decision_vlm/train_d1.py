@@ -17,9 +17,9 @@ d1-specific: rows are rendered and masked by d1's own runtime (SlotReader._seque
 attention), the readout is d1's (log-softmax over the vocabulary at the answer slot, each option's
 best single-token form, softmax over options). The LM head is projected in fp32 (--head fp32) to
 avoid bf16 ties. The engine is built with fuse_projections disabled (fusing freezes q/k/v, w1/w3).
-Images: first 4 (deck), the baseline's 768² cap (imj.score_d1.images_for).
+Images: first 4 (deck), the baseline's 768² cap (decision_vlm.score_d1.images_for).
 
-  python -m imj.train_d1 --model $D1 --train $DATA/train_cls.jsonl --out <run> --lr 1e-4 --epochs 3 ...
+  python -m decision_vlm.train_d1 --model $D1 --train $DATA/train_cls.jsonl --out <run> --lr 1e-4 --epochs 3 ...
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ import sys
 import time
 from pathlib import Path
 
-from imj.score_d1 import D1_REVISION, images_for, install_head, load_rows
+from decision_vlm.score_d1 import D1_REVISION, images_for, install_head, load_rows
 
 
 def parse(argv):

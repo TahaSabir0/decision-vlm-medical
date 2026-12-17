@@ -1,6 +1,6 @@
 """Multi-label, cheap path: one sequence per case, its K label questions as short branches off one shared state.
 
-A case's deck rows (imj.multilabel, one noul row per label, consecutive) share their state: the images and the
+A case's deck rows (decision_vlm.multilabel, one noul row per label, consecutive) share their state: the images and the
 original question. Run one by one, that state is encoded K times (K = 20 for chestdr). Here it is encoded once.
 
 Arm C (elephant-1, OneJev `81ce62f` + serve.patch, read in code 18 Nov). Elephant's noncausal mode is two blocks per
@@ -36,7 +36,7 @@ from typing import Any, Sequence
 import torch
 
 PREFIX, PAD = -1, -3
-RERUN = os.environ.get("IMJ_PACKED_RERUN", "0") == "1"  # 1: re-run prefixes in the recurrent layers (the check path)
+RERUN = os.environ.get("DVLM_PACKED_RERUN", "0") == "1"  # 1: re-run prefixes in the recurrent layers (the check path)
 YES_NO = ("yes", "no")
 
 
@@ -194,7 +194,7 @@ class PackedHooks:
 
 
 def fast_linear_attn(att, hidden_states, prefixes, blocks):
-    """Qwen3.5 GatedDeltaNet over a packed batch without re-running any prefix (the default; IMJ_PACKED_RERUN=1 uses
+    """Qwen3.5 GatedDeltaNet over a packed batch without re-running any prefix (the default; DVLM_PACKED_RERUN=1 uses
     the re-run of `PackedHooks._restarted` instead, kept as the check).
 
     prefixes: (row, start, end) of each row's shared context; blocks: (row, start, end) of every question block.
@@ -454,7 +454,7 @@ class FBackend:
         return fast_linear_attn(attention, hidden_states, prefixes, blocks)
 
     def request(self, rows, idx):
-        from imj.score_d1 import images_for
+        from decision_vlm.score_d1 import images_for
 
         m = rows[idx[0]]["meta"]
         return {"state": m["context"],

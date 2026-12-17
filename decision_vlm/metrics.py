@@ -1,4 +1,4 @@
-"""Metrics for one run's saved logits (imj.score / imj.score_aprime output). CPU only.
+"""Metrics for one run's saved logits (decision_vlm.score / decision_vlm.score_aprime output). CPU only.
 
 Selection happens on validation-public only (PLAN.md):
   * temperature T: one global scalar, minimising NLL on valpub (log-spaced grid);
@@ -12,7 +12,7 @@ Then each other deck is reported with the chosen T and tau, plus diagnostics:
   * holdout 2-fold cross-fitted T (fit on one half by id hash, apply to the other), as a check that also
     covers the four datasets valpub lacks.
 
-  python -m imj.metrics --preds_dir <run>/preds --priors $IMJ/data/priors.json --out <run>/metrics.json
+  python -m decision_vlm.metrics --preds_dir <run>/preds --priors $WORKDIR/data/priors.json --out <run>/metrics.json
 """
 from __future__ import annotations
 
